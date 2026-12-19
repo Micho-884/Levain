@@ -7,6 +7,7 @@ import { Sheet, Chips, Switch, Segment, Timeline, Back, Icon, Loaf, palette, go,
 import { openSheet } from '../sheets.js';
 import { CalendarSheet } from './calendar.js';
 
+const hm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 const totalMin = (r) => r.steps.reduce((a, s) => a + s.minutes, 0);
 
 export function NewProduction({ recipeId }) {
@@ -20,11 +21,12 @@ export function NewProduction({ recipeId }) {
   const r = rid && byId(st.recipes, rid);
   const busy = !!activeBake(st);
 
-  let plan = null, late = false;
+  let plan = null, late = false, alt = null;
   if (r) {
     const ctx = { ...planContext(st, kitchen), quiet: night ? { start: st.settings.quietStart, end: st.settings.quietEnd } : null };
     plan = when === 'now' ? E.planForward(r.steps, Date.now(), ctx) : E.planBackward(r.steps, target, ctx);
     late = when === 'target' && plan.start < Date.now() - E.MIN;
+    if (when === 'target' && night && (late || plan.conflicts.length)) alt = E.nearestQuietReady(r.steps, target, ctx);
   }
   const days = [0, 1, 2, 3].map((k) => { const d = new Date(); d.setDate(d.getDate() + k); d.setHours(0, 0, 0, 0); return d.getTime(); });
   const td = new Date(target);
@@ -74,8 +76,16 @@ export function NewProduction({ recipeId }) {
       <section class=${'card ' + (late ? 'warn' : 'dark')} style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div><p class="over" style=${late ? 'color:var(--warn)' : ''}>${late ? 'Trop tard' : 'Début'}</p><p class="bold" style="font-size:18px;margin-top:2px">${startsNow ? 'Maintenant' : E.fmt.dayTime(plan.start)}</p></div>
         <div><p class="over" style=${late ? 'color:var(--warn)' : ''}>Pain prêt</p><p class="bold" style="font-size:18px;margin-top:2px">${E.fmt.dayTime(plan.end)}</p></div>
-        <p class="xs" style="grid-column:1/-1;opacity:.85">${late ? 'Choisissez un jour ou une heure plus tardive.' : `${plan.steps.length} étapes · ${plan.steps.filter((s) => s.active || s.notify).length} rappels · durée ${E.fmt.dur((plan.end - plan.start) / E.MIN)}${plan.adjusted ? ' · apprêt ajusté pour éviter la nuit' : ''}`}</p>
+        <p class="xs" style="grid-column:1/-1;opacity:.85">${late ? 'Choisissez un jour ou une heure plus tardive.' : `${plan.steps.length} étapes · ${plan.steps.filter((s) => s.active || s.notify).length} rappels · durée ${E.fmt.dur((plan.end - plan.start) / E.MIN)}`}</p>
       </section>
+      ${!late && night && (plan.delayed > 0 || plan.adjusted) && !plan.conflicts.length && html`<section class="card row" style="gap:10px;background:#EAF3E6;border-color:#BFD9B6">
+        <span style="color:var(--green)"><${Icon} name="moon" /></span>
+        <p class="small grow" style="line-height:1.4"><b>Aucune étape la nuit</b> (${hm(st.settings.quietStart)}–${hm(st.settings.quietEnd)})${' : '}${[plan.delayed > 0 && `début décalé de ${E.fmt.dur(plan.delayed)}`, plan.steps.some((s) => s.adjusted && s.role === 'feed') && 'levain utilisé un peu avant ou après son pic', plan.steps.some((s) => s.adjusted && s.role === 'proof') && 'apprêt ajusté'].filter(Boolean).join(', ')}.</p></section>`}
+      ${late && alt && html`<button class="btn sm" style="align-self:flex-start" onClick=${() => setTarget(alt.end)}><${Icon} name="moon" size=${16} />Au plus tôt sans nuit : pain prêt ${E.fmt.dayTime(alt.end).toLowerCase()}</button>`}
+      ${!late && plan.conflicts.length > 0 && html`<section class="card stack" style="gap:8px;background:#FDF1E7;border-color:#F3C9A6">
+        <p class="small" style="line-height:1.4"><b>${plan.conflicts.length} étape${plan.conflicts.length > 1 ? 's' : ''} tombe${plan.conflicts.length > 1 ? 'nt' : ''} la nuit</b>${night ? ' : impossible de l’éviter avec cette heure de pain prêt.' : '. Activez « Pas la nuit » pour l’éviter.'}</p>
+        ${alt && html`<button class="btn sm" style="align-self:flex-start" onClick=${() => setTarget(alt.end)}><${Icon} name="moon" size=${16} />Pain prêt ${E.fmt.dayTime(alt.end).toLowerCase()} : sans étape la nuit</button>`}
+      </section>`}
       <div class="card"><${Timeline} steps=${plan.steps} compact /></div>
       ${busy && startsNow && html`<p class="xs muted">Une production est déjà en cours : celle-ci sera programmée et démarrera à la fin de l’autre.</p>`}
       <button class="btn primary" disabled=${late} onClick=${launch}>${startsNow && !busy ? 'Lancer la production' : 'Programmer la production'}</button>`}

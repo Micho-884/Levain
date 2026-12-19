@@ -103,7 +103,7 @@ export function learnedCalibration(s) {
   const samples = (s.feedings || []).filter((f) => f.peakAt).map((f) => [E.peakHours({ ...f.input, calibration: 1 }), (f.peakAt - f.date) / E.HOUR]);
   return E.calibrationFrom(samples);
 }
-export const predictedPeak = (f) => f.date + E.peakHours(f.input) * E.HOUR;
+export const predictedPeak = (f) => f.date + (f.peakHours ?? E.peakHours(f.input)) * E.HOUR;
 export function isRising(s, now = Date.now()) {
   const f = lastFeeding(s);
   if (!f) return false;

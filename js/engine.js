@@ -303,28 +303,72 @@ export function conflicts(steps, quiet) {
   return steps.map((s, i) => (s.active && (inQuiet(s.start, quiet) || foldTimes(s).some((t) => inQuiet(t, quiet))) ? i : -1)).filter((i) => i >= 0);
 }
 
-function solve(templates, ctx, layout) {
+// Marge d'utilisation du levain autour de son pic (valeurs génériques, en minutes) :
+// on peut l'utiliser un peu avant le pic ou le laisser attendre un peu après.
+export const FEED_WINDOW = { before: 60, after: 120 };
+
+function feedCandidates(t, base) {
+  if (t.role !== 'feed') return [base];
+  const out = [base];
+  for (let k = 15; k <= Math.max(FEED_WINDOW.before, FEED_WINDOW.after); k += 15) {
+    if (k <= FEED_WINDOW.before && base - k >= 30) out.push(base - k);
+    if (k <= FEED_WINDOW.after) out.push(base + k);
+  }
+  return out;
+}
+
+/**
+ * Cherche une disposition sans étape active la nuit. Leviers, dans l'ordre :
+ * durée de l'apprêt flexible, moment d'utilisation du levain (autour du pic),
+ * et, si `shift` est donné, décalage du début (planning « maintenant ») par pas de 15 min.
+ */
+function solve(templates, ctx, layout, shift = 0) {
   const base = durations(templates, ctx);
-  let best = layout(base);
+  let best = layout(base, 0);
   let bestC = conflicts(best, ctx.quiet);
-  let adjusted = false;
-  const flex = templates.findIndex(isFlexible);
-  if (ctx.quiet && bestC.length && flex >= 0) {
-    for (const c of candidates(templates[flex], base[flex])) {
-      if (c === base[flex]) continue;
-      const d = [...base];
-      d[flex] = c;
-      const steps = layout(d);
-      const cc = conflicts(steps, ctx.quiet);
-      if (cc.length < bestC.length) {
-        best = steps; bestC = cc; adjusted = true;
-        if (!cc.length) break;
+  let bestD = base, bestOff = 0;
+  if (ctx.quiet && bestC.length) {
+    const flex = templates.findIndex(isFlexible);
+    const feed = templates.findIndex((t) => t.role === 'feed');
+    const fl = flex >= 0 ? candidates(templates[flex], base[flex]) : [null];
+    const fd = feed >= 0 ? feedCandidates(templates[feed], base[feed]) : [null];
+    let found = false;
+    for (let off = 0; off <= shift && !found; off += 15) {
+      // à décalage égal, on préfère toucher le moins possible au levain, puis à l'apprêt
+      for (const f of fd) {
+        for (const c of fl) {
+          const d = [...base];
+          if (feed >= 0) d[feed] = f;
+          if (flex >= 0) d[flex] = c;
+          const steps = layout(d, off);
+          const cc = conflicts(steps, ctx.quiet);
+          if (cc.length < bestC.length) {
+            best = steps; bestC = cc; bestD = d; bestOff = off;
+            if (!cc.length) { found = true; break; }
+          }
+        }
+        if (found) break;
       }
     }
-    if (adjusted) best[flex].adjusted = true;
+    templates.forEach((t, i) => { if (bestD[i] !== base[i]) best[i].adjusted = true; });
   }
+  const adjusted = best.some((x) => x.adjusted);
   bestC.forEach((i) => { best[i].quiet = true; });
-  return { steps: best, conflicts: bestC, adjusted, start: best[0]?.start, end: best[best.length - 1]?.end };
+  return { steps: best, conflicts: bestC, adjusted, delayed: bestOff, start: best[0]?.start, end: best[best.length - 1]?.end };
+}
+
+/** Heure « pain prêt » la plus proche de `readyMs` sans étape la nuit (±18 h, pas de 15 min). */
+export function nearestQuietReady(templates, readyMs, ctx = {}) {
+  if (!ctx.quiet) return null;
+  for (let k = 1; k <= 72; k++) {
+    for (const sgn of [-1, 1]) {
+      const t = readyMs + sgn * k * 15 * MIN;
+      if (t < Date.now()) continue;
+      const p = planBackward(templates, t, ctx);
+      if (!p.conflicts.length && p.start > Date.now()) return p;
+    }
+  }
+  return null;
 }
 
 /** Rétro-planning : le pain doit sortir du four à `readyMs`. */
@@ -332,7 +376,8 @@ export function planBackward(templates, readyMs, ctx = {}) {
   return solve(templates, ctx, (d) => build(templates, d, readyMs - d.reduce((a, b) => a + b, 0) * MIN));
 }
 export function planForward(templates, startMs, ctx = {}) {
-  return solve(templates, ctx, (d) => build(templates, d, startMs));
+  // sans contrainte de nuit, on démarre à l'heure dite ; sinon le début peut être retardé (jusqu'à 24 h)
+  return solve(templates, ctx, (d, off) => build(templates, d, startMs + off * MIN), ctx.quiet ? 24 * 60 : 0);
 }
 
 // ───────────────────────── Ajustements en cours de fournée ─────────────────────────
@@ -418,4 +463,57 @@ export function recipeFromBake(recipe, bake, keep) {
     steps.push(t);
   });
   return { ...recipe, id: uid('rec'), steps, builtIn: false, createdAt: Date.now() };
+}
+
+// ───────────────────────── Édition d'une formule (grammes ⇄ % entiers) ─────────────────────────
+
+/** Arrondit les % à l'unité, en gardant les farines à 100 % pile (plus forts restes). */
+export function roundPercents(items) {
+  const out = items.map((i) => ({ ...i, percent: Math.round(+i.percent || 0) }));
+  const fl = items.map((i, k) => (i.role === 'flour' ? k : -1)).filter((k) => k >= 0);
+  if (fl.length) {
+    const exact = fl.map((k) => +items[k].percent || 0);
+    const sum = exact.reduce((a, b) => a + b, 0) || 1;
+    const scaled = exact.map((v) => (v / sum) * 100);
+    const base = scaled.map(Math.floor);
+    let rest = 100 - base.reduce((a, b) => a + b, 0);
+    const order = scaled.map((v, j) => [v - base[j], j]).sort((a, b) => b[0] - a[0]);
+    for (let n = 0; rest > 0; n++, rest--) base[order[n % order.length][1]]++;
+    fl.forEach((k, j) => { out[k].percent = base[j]; });
+  }
+  return out;
+}
+
+/** Grammes saisis → % recalculés (entiers). */
+export function percentsFromGrams(items) {
+  const flour = items.filter((i) => i.role === 'flour').reduce((a, i) => a + (+i.grams || 0), 0);
+  if (flour <= 0) return items.map((i) => ({ ...i }));
+  return roundPercents(items.map((i) => ({ ...i, percent: ((+i.grams || 0) / flour) * 100 })));
+}
+
+/**
+ * Nouveau % pour l'ingrédient k. Pour une farine, les autres farines s'ajustent pour rester à 100 %.
+ * Les grammes sont ensuite recalculés en gardant le poids total de pâte.
+ */
+export function setPercent(items, k, value) {
+  const v = Math.max(0, Math.round(+value || 0));
+  let out = items.map((i) => ({ ...i }));
+  if (out[k].role === 'flour') {
+    const others = out.map((i, j) => (i.role === 'flour' && j !== k ? j : -1)).filter((j) => j >= 0);
+    if (!others.length) out[k].percent = 100;
+    else {
+      const p = Math.min(100, v);
+      const prev = others.reduce((a, j) => a + (+out[j].percent || 0), 0);
+      out[k].percent = p;
+      others.forEach((j) => { out[j].percent = prev > 0 ? ((+out[j].percent || 0) / prev) * (100 - p) : (100 - p) / others.length; });
+      // arrondi en gardant la valeur saisie
+      const fixed = roundPercents(out.map((i, j) => (j === k ? { ...i, role: 'x' } : i)).map((i, j) => (others.includes(j) ? i : { ...i, role: i.role === 'flour' ? 'y' : i.role })));
+      others.forEach((j) => { out[j].percent = Math.round((fixed[j].percent * (100 - p)) / 100); });
+      const diff = 100 - p - others.reduce((a, j) => a + out[j].percent, 0);
+      if (diff) out[others[0]].percent += diff;
+    }
+  } else out[k].percent = v;
+  const total = items.reduce((a, i) => a + (+i.grams || 0), 0);
+  const g = scale(out, total);
+  return out.map((i, j) => ({ ...i, grams: Math.round(g[j].grams) }));
 }

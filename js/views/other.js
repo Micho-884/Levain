@@ -215,7 +215,7 @@ export function Settings() {
   const askNotif = async () => { try { setNotif(await Notification.requestPermission()); } catch { /* */ } };
 
   return html`<main class="screen">
-    <${Back} to="#/levain" label="Mon levain" /><h1 style="font-size:28px">Réglages</h1>
+    <${Back} to="#/production" label="Production" /><h1 style="font-size:28px">Réglages</h1>
     <section class="card ok row" style="align-items:flex-start;gap:12px"><span style="color:var(--green)"><${Icon} name="phone" size=${24} /></span>
       <div><p class="bold">100 % hors ligne</p><p class="small" style="margin-top:3px;line-height:1.4">Levains, recettes, plannings et photos sont enregistrés sur cet appareil, sans compte ni serveur. Les rappels de la web app sonnent quand elle est ouverte ; pour être prévenu écran verrouillé, ajoutez les rappels de la fournée au Calendrier.</p></div></section>
     <p class="over muted">Données</p>

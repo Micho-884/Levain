@@ -51,9 +51,11 @@ export function Production() {
 
   return html`<main class="screen">
     <header class="stack" style="gap:6px">
-      <p class="small muted">${E.fmt.headDate(now)} · ${E.fmt.time(now)}</p>
+      <div class="between"><p class="small muted">${E.fmt.headDate(now)} · ${E.fmt.time(now)}</p>
+        <a class="iconbtn" href="#/reglages" aria-label="Réglages" style="width:38px;height:38px"><${Icon} name="sliders" size=${18} /></a></div>
       <div class="between"><h1>Production</h1>
-        <button class=${'btn sm' + (awake ? ' dark' : '')} aria-pressed=${st.settings.wakeLock ? 'true' : 'false'} onClick=${toggleAwake}><${Icon} name="sun" size=${16} />Écran allumé</button>
+        <div class="row" style="gap:8px">
+        <button class=${'btn sm' + (awake ? ' dark' : '')} aria-pressed=${st.settings.wakeLock ? 'true' : 'false'} onClick=${toggleAwake}><${Icon} name="sun" size=${16} />Écran allumé</button></div>
       </div>
       <div class="chips wrap">
         <span class="pill green">Hors ligne · tout est sur l’appareil</span>

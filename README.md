@@ -76,3 +76,17 @@ Mise à jour depuis la v1.0 : remplacez tout le contenu du dépôt par celui du 
 - Le bouton **Nouvelle production** permet de choisir la recette dans un menu déroulant, puis l'heure de départ : maintenant, ou pain prêt à une heure donnée. Le planning des étapes s'affiche ensuite.
 - Sur la fiche d'une recette, **Faire cette recette** ouvre Nouvelle production avec la recette déjà choisie.
 - **Annuler la production** demande une confirmation, puis supprime la production entière : étapes, durées modifiées, mesures et photos. Rien n'est enregistré.
+
+## Nouveautés v1.3
+
+- Les Réglages s'ouvrent depuis l'icône en haut de l'onglet Production.
+- « Pas la nuit » ajuste vraiment les horaires. L'app peut utiliser le levain un peu avant ou après son pic, ajuster l'apprêt ou décaler le début. Quand l'heure de pain prêt choisie ne permet pas d'éviter la nuit, elle propose l'heure la plus proche qui l'évite. La marge autour du pic se règle dans `FEED_WINDOW`, dans `js/engine.js`.
+- Recettes :
+  - plus de niveau de difficulté ;
+  - ingrédients saisis en grammes ou en % entiers, l'un recalculant l'autre ; les farines restent à 100 % ;
+  - bouton « Liste des ingrédients en % » ;
+  - « Supprimer cette recette », avec confirmation.
+- Levains :
+  - « Supprimer » remplace « Archiver » ; les anciens levains archivés apparaissent dans Mes levains ;
+  - seconde farine facultative, sans part à régler ;
+  - le planning du rafraîchi se modifie : heure du mélange, durée jusqu'au pic, mise au frigo, prochain rafraîchi.

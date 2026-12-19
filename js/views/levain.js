@@ -17,7 +17,6 @@ export function StarterHome() {
   return html`<main class="screen">
     <header class="between" style="align-items:flex-start">
       <div><p class="small muted">${E.fmt.headDate(now)}</p><h1>Mon levain</h1></div>
-      <a class="iconbtn" href="#/reglages" aria-label="Réglages"><${Icon} name="sliders" /></a>
     </header>
     ${!s ? html`<section class="card empty stack" style="align-items:center">
         <${Jar} w=${70} h=${86} /><h2>Pas encore de levain</h2>
@@ -58,7 +57,8 @@ export function StarterHome() {
         <div class="between"><h3>Historique</h3><a class="link" href=${'#/levain/' + s.id}>Tout voir</a></div>
         ${!s.feedings.length && html`<p class="small muted">Aucun rafraîchi enregistré.</p>`}
         ${sortedFeedings(s).slice(0, 3).map((f) => html`<${FeedingRow} f=${f} />`)}
-      </section>`}
+      </section>
+      <button class="btn" style="color:var(--danger);margin-top:8px" onClick=${() => openSheet(DeleteStarterSheet, { id: s.id })}><${Icon} name="trash" size=${18} />Supprimer ${s.name}</button>`}
   </main>`;
 }
 
@@ -97,6 +97,10 @@ export function StartersList() {
       </section>`;
     })}
     <a class="btn" href="#/levain/nouveau" style="border-style:dashed;background:transparent">+ Ajouter un levain</a>
+    ${st.starters.some((x) => x.archived) && html`<section class="stack" style="gap:8px"><h3>Levains archivés</h3>
+      ${st.starters.filter((x) => x.archived).map((x) => html`<div class="card tight between"><span class="semi">${x.name}</span>
+        <div class="row" style="gap:14px"><button class="link" onClick=${() => update((y) => { byId(y.starters, x.id).archived = false; })}>Réactiver</button>
+        <button class="link" style="color:var(--danger)" onClick=${() => openSheet(DeleteStarterSheet, { id: x.id })}>Supprimer</button></div></div>`)}</section>`}
     <section class="card list" style="padding:4px 16px">
       <div class="listrow"><div class="grow"><p>Alerte « pas nourri »</p><p class="xs muted">Au-delà de ${st.settings.neglectDays} jours</p></div>
         <${Stepper} value=${st.settings.neglectDays} min=${2} max=${30} onChange=${(v) => set('neglectDays', v)} format=${(v) => v + ' j'} label="Délai d’alerte" /></div>
@@ -114,13 +118,16 @@ export function StarterEdit({ id }) {
   const [name, setName] = useState(s?.name || '');
   const [hyd, setHyd] = useState(s ? Math.round(s.hydration * 100) : 100);
   const [main, setMain] = useState(sorted[0]?.kind || 't80');
-  const [second, setSecond] = useState(sorted[1]?.kind || 'seigle');
-  const [share, setShare] = useState(sorted[1] ? Math.round(sorted[1].share * 100) : s ? 0 : 20);
+  const [second, setSecond] = useState(sorted[1]?.kind || '');
   const [storage, setStorage] = useState(s?.storage || 'fridge');
   const [fridge, setFridge] = useState(s?.fridgeTemp ?? 5);
   const [notes, setNotes] = useState(s?.notes || '');
-  const blend = () => (share <= 0 || second === main ? [{ kind: main, share: 1 }] : share >= 100 ? [{ kind: second, share: 1 }]
-    : [{ kind: main, share: 1 - share / 100 }, { kind: second, share: share / 100 }]);
+  // seconde farine facultative : on garde la proportion existante, sinon moitié-moitié
+  const blend = () => {
+    if (!second || second === main) return [{ kind: main, share: 1 }];
+    const old = sorted[1]?.kind === second && sorted[0]?.kind === main ? sorted[1].share : 0.5;
+    return [{ kind: main, share: 1 - old }, { kind: second, share: old }];
+  };
   const save = () => {
     const data = { name: name.trim(), hydration: hyd / 100, blend: blend(), storage, fridgeTemp: fridge, notes };
     let newId = id;
@@ -139,14 +146,13 @@ export function StarterEdit({ id }) {
       <div class="between"><span class="small">Hydratation</span><${Stepper} value=${hyd} step=${5} min=${40} max=${150} onChange=${setHyd} format=${(v) => v + ' %'} label="Hydratation" /></div></div>
     <div class="grid2">
       <label class="field"><span>Farine principale</span><select class="input" value=${main} onChange=${(e) => setMain(e.target.value)}>${flourOpts}</select></label>
-      <label class="field"><span>Seconde farine</span><select class="input" value=${second} onChange=${(e) => setSecond(e.target.value)}>${flourOpts}</select></label>
+      <label class="field"><span>Seconde farine</span><select class="input" value=${second} onChange=${(e) => setSecond(e.target.value)}><option value="">Aucune</option>${flourOpts}</select></label>
     </div>
-    <div class="between"><span class="small">Part de la seconde farine</span><${Stepper} value=${share} step=${5} min=${0} max=${100} onChange=${setShare} format=${(v) => v + ' %'} label="Part de la seconde farine" /></div>
     <div class="field"><span>Conservation</span><${Chips} options=${['fridge', 'room']} value=${storage} onChange=${setStorage} label=${(v) => (v === 'fridge' ? 'Au frigo' : 'Température ambiante')} /></div>
     ${storage === 'fridge' && html`<div class="between"><span class="small">Température du frigo</span><${Stepper} value=${fridge} min=${1} max=${10} onChange=${setFridge} format=${(v) => v + ' °C'} label="Température du frigo" /></div>`}
     <label class="field"><span>Notes</span><textarea class="input" value=${notes} onInput=${(e) => setNotes(e.target.value)} placeholder="Origine, habitudes…"></textarea></label>
     <button class="btn primary" disabled=${!name.trim()} onClick=${save}>Enregistrer</button>
-    ${s && html`<button class="btn" style="color:var(--danger)" onClick=${() => { if (confirm(`Archiver ${s.name} ? Son historique est conservé dans la sauvegarde.`)) { update((x) => { byId(x.starters, id).archived = true; if (x.settings.selectedStarter === id) x.settings.selectedStarter = null; }); go('#/levain/liste'); } }}>Archiver ce levain</button>`}
+    ${s && html`<button class="btn" style="color:var(--danger)" onClick=${() => openSheet(DeleteStarterSheet, { id })}><${Icon} name="trash" size=${18} />Supprimer ce levain</button>`}
   </main>`;
 }
 
@@ -267,31 +273,44 @@ export function FeedView({ id, target }) {
   const [ph, setPh] = useState(null);
   const [fridge, setFridge] = useState(true);
   const [days, setDays] = useState(6);
+  const [startAt, setStartAt] = useState(null);      // null = maintenant
+  const [peakMin, setPeakMin] = useState(null);      // null = durée prévue par la courbe
+  const [fridgeDelay, setFridgeDelay] = useState(0); // minutes après le pic
+  const [nextTime, setNextTime] = useState(null);    // 'HH:MM' du prochain rafraîchi
   if (!s) return html`<main class="screen"><${Back} to="#/levain" label="Mon levain" /></main>`;
   const input = { ...pref, ratio, roomTemp: room, waterTemp: water };
   const plan = E.feedingPlan(grams, ratio, s.blend);
   const ph_ = E.peakHours(input);
   const now = Date.now();
-  const peak = now + ph_ * E.HOUR;
+  const t0 = startAt ?? now;
+  const predictedMin = Math.round((ph_ * 60) / 5) * 5;
+  const pMin = peakMin ?? predictedMin;
+  const peak = t0 + pMin * E.MIN;
+  const fridgeAt = peak + fridgeDelay * E.MIN;
+  const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const atTime = (base, v) => { const [h, m] = v.split(':').map(Number); const d = new Date(base); d.setHours(h, m, 0, 0); return d.getTime(); };
+  const nextAt = atTime(t0 + days * E.DAY, nextTime || hhmm(t0));
   const ratios = s.hydration < E.FERMENT.stiffThreshold ? [E.RATIOS.stiff112, E.RATIOS.stiff125, E.RATIOS.r111] : [E.RATIOS.r111, E.RATIOS.r122, E.RATIOS.r155];
   const launch = () => {
     update((x) => {
       const y = byId(x.starters, id);
-      y.feedings.push({ id: E.uid('feed'), date: now, starterG: plan.starter, waterG: plan.water, flourG: plan.flour, input: { ...input, blend: y.blend },
-        ph, peakAt: null, peakRise: null, fridgeAt: fridge ? peak : null, measures: [], notes: '' });
+      y.feedings.push({ id: E.uid('feed'), date: t0, starterG: plan.starter, waterG: plan.water, flourG: plan.flour, input: { ...input, blend: y.blend },
+        peakHours: peakMin != null ? peakMin / 60 : undefined,
+        ph, peakAt: null, peakRise: null, fridgeAt: fridge ? fridgeAt : null, measures: [], notes: '' });
       if (ph != null) y.lastPH = ph;
       y.pref = { ...y.pref, ratio, waterTemp: water };
       y.storage = fridge ? 'fridge' : 'room';
-      y.nextFeedAt = now + days * E.DAY;
+      y.nextFeedAt = nextAt;
     });
     toast('Rafraîchi lancé · rappels dans l’onglet Production');
     go('#/levain');
   };
   const rows = [
-    [E.fmt.time(now), 'Mélanger', `${E.fmt.grams(plan.starter)} levain + ${E.fmt.grams(plan.water)} eau + ${E.fmt.grams(plan.flour)} farine`, 'var(--accent)'],
-    [E.fmt.time(now), `Pousse à ${room} °C`, `Doit doubler de volume · ≈ ${E.fmt.durH(ph_)}`, 'var(--accent)'],
+    [E.fmt.time(t0), 'Mélanger', `${E.fmt.grams(plan.starter)} levain + ${E.fmt.grams(plan.water)} eau + ${E.fmt.grams(plan.flour)} farine`, 'var(--accent)'],
+    [E.fmt.time(t0), `Pousse à ${room} °C`, `Doit doubler de volume · ${E.fmt.dur(pMin)}${peakMin != null ? ' (modifié)' : ''}`, 'var(--accent)'],
     [E.fmt.time(peak), 'Pic d’activité', `×${E.fmt.num(E.peakRise(input))} · prêt à utiliser · noter le pH`, 'var(--accent)'],
-    [E.fmt.time(peak), fridge ? `Au frigo à ${E.fmt.num(s.fridgeTemp)} °C` : 'Reste à température ambiante', `Prochain rafraîchi dans ${days} jours`, 'var(--blue)'],
+    [E.fmt.time(fridge ? fridgeAt : peak), fridge ? `Au frigo à ${E.fmt.num(s.fridgeTemp)} °C` : 'Reste à température ambiante', fridge && fridgeDelay ? `${E.fmt.dur(fridgeDelay)} après le pic` : 'Dès le pic', 'var(--blue)'],
+    [E.fmt.weekday(nextAt).slice(0, 4) + ' ' + E.fmt.time(nextAt), 'Prochain rafraîchi', `${E.fmt.day(nextAt)} · rappel dans Production`, 'var(--blue)'],
   ];
   return html`<main class="screen">
     <${Back} label=${s.name} /><h1 style="font-size:28px">Rafraîchir ${s.name}</h1>
@@ -311,9 +330,47 @@ export function FeedView({ id, target }) {
     <section class="card"><h3 style="margin-bottom:8px">Planning</h3>
       <div class="tl">${rows.map(([t, a, b, c]) => html`<div class="it"><div class="tm" style="text-align:left;width:46px"><p class="small bold num">${t}</p></div>
         <div class="rail"><i style=${'background:' + c}></i><b></b></div><div class="tx"><p class="small semi">${a}</p><p class="xs muted">${b}</p></div></div>`)}</div>
-      <div class="between" style="margin-top:6px"><span class="small">Mettre au frigo après le pic</span><${Switch} on=${fridge} onChange=${setFridge} label="Mettre au frigo après le pic" /></div>
-      <div class="between" style="margin-top:8px"><span class="small">Prochain rafraîchi</span><${Stepper} value=${days} min=${1} max=${14} onChange=${setDays} format=${(v) => 'dans ' + v + ' j'} label="Prochain rafraîchi" /></div>
+    </section>
+    <section class="card stack" style="gap:2px">
+      <div class="between"><h3>Modifier le planning</h3>${(startAt != null || peakMin != null || fridgeDelay || nextTime) && html`<button class="link" onClick=${() => { setStartAt(null); setPeakMin(null); setFridgeDelay(0); setNextTime(null); }}>Rétablir</button>`}</div>
+      <div class="listrow"><div class="grow"><p class="small">Mélange</p><p class="xs muted">${startAt == null ? 'maintenant' : 'heure choisie'}</p></div>
+        <input class="input" type="time" style="width:132px" aria-label="Heure du mélange" value=${hhmm(t0)} onChange=${(e) => e.target.value && setStartAt(atTime(now, e.target.value))} /></div>
+      <div class="listrow"><div class="grow"><p class="small">Durée jusqu’au pic</p><p class="xs muted">prévue ${E.fmt.dur(predictedMin)}</p></div>
+        <${Stepper} value=${pMin} step=${15} min=${60} max=${1440} onChange=${setPeakMin} format=${E.fmt.dur} label="Durée jusqu’au pic" /></div>
+      <div class="listrow"><span class="small grow">Mettre au frigo après le pic</span><${Switch} on=${fridge} onChange=${setFridge} label="Mettre au frigo après le pic" /></div>
+      ${fridge && html`<div class="listrow"><span class="small grow">Au frigo</span><${Stepper} value=${fridgeDelay} step=${15} min=${0} max=${360} onChange=${setFridgeDelay} format=${(v) => (v ? '+' + E.fmt.dur(v) : 'au pic')} label="Délai avant le frigo" /></div>`}
+      <div class="listrow"><span class="small grow">Prochain rafraîchi</span><${Stepper} value=${days} min=${1} max=${14} onChange=${setDays} format=${(v) => 'dans ' + v + ' j'} label="Prochain rafraîchi" /></div>
+      <div class="listrow"><span class="small grow">à</span><input class="input" type="time" style="width:132px" aria-label="Heure du prochain rafraîchi" value=${nextTime || hhmm(t0)} onChange=${(e) => e.target.value && setNextTime(e.target.value)} /></div>
     </section>
     <button class="btn primary" onClick=${launch}><${Icon} name="bell" />Lancer et programmer les rappels</button>
   </main>`;
+}
+
+/** Confirmation « Supprimer ce levain ». */
+export function DeleteStarterSheet({ id, onClose }) {
+  const st = useApp();
+  const s = byId(st.starters, id);
+  if (!s) return null;
+  const del = () => {
+    onClose();
+    update((x) => {
+      x.starters = x.starters.filter((y) => y.id !== id);
+      if (x.settings.selectedStarter === id) x.settings.selectedStarter = x.starters.find((y) => !y.archived)?.id || null;
+      Object.keys(x.snooze || {}).forEach((k) => { if (k.includes(id)) delete x.snooze[k]; });
+    });
+    go('#/levain');
+    toast(`${s.name} supprimé`);
+  };
+  return html`<${Sheet} onClose=${onClose} label="Supprimer ce levain">
+    <div style="width:52px;height:52px;border-radius:16px;background:var(--warn-soft);color:var(--danger);display:grid;place-items:center"><${Icon} name="trash" size=${26} /></div>
+    <h2 style="font-size:23px">Êtes-vous sûr de vouloir supprimer ${s.name} ?</h2>
+    <ul class="small" style="margin:0;padding-left:20px;line-height:1.6">
+      <li>ses ${s.feedings.length} rafraîchi${s.feedings.length > 1 ? 's' : ''}, ses mesures (hauteur, pH) et sa courbe apprise seront supprimés ;</li>
+      <li>ses rappels disparaissent de l’onglet Production ;</li>
+      <li>vos recettes, productions et Mon fournil ne sont pas modifiés.</li>
+    </ul>
+    <p class="xs muted">Cette action est définitive.</p>
+    <button class="btn" style="background:var(--danger);color:#fff;border-color:var(--danger)" onClick=${del}>Oui, supprimer ${s.name}</button>
+    <button class="btn" onClick=${onClose}>Non, garder</button>
+  </${Sheet}>`;
 }
