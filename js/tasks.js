@@ -38,7 +38,7 @@ export function allTasks(st, now = Date.now()) {
       }
       if (f.fridgeAt && f.fridgeAt > now - 12 * E.HOUR && Math.abs(f.fridgeAt - peak) > 5 * E.MIN) {
         out.push({ id: `fridge:${f.id}`, kind: 'fridge', starterId: s.id, at: f.fridgeAt, title: `${s.name} au frigo`,
-          sub: `Mettre au frigo à ${E.fmt.num(s.fridgeTemp)} °C`, tag: 'Levain' });
+          sub: `Mettre au frigo à ${E.fmt.num(E.METHOD.fridgeTemp)} °C`, tag: 'Levain' });
       }
     }
     if (s.nextFeedAt) {

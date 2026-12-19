@@ -1,7 +1,7 @@
 // Onglet Production : remplace widgets, Live Activity, Dynamic Island et notifications.
 import { html, useState, useEffect } from '../ui.js';
 import * as E from '../engine.js';
-import { useApp, update, activeBake, plannedBakes, activeStarters, foldDone, completeStep, beginBake, ack, byId, starterStatus, isNeglected, daysSinceFeed, lastFeeding, isRising, predictedPeak, foldTimesOf } from '../state.js';
+import { S, useApp, update, activeBake, plannedBakes, activeStarters, foldDone, completeStep, beginBake, ack, byId, starterStatus, isNeglected, daysSinceFeed, lastFeeding, isRising, predictedPeak, foldTimesOf } from '../state.js';
 import { dueTasks, upcomingTasks } from '../tasks.js';
 import { Icon, Ring, Progress, go, toast } from '../components.js';
 import { openSheet } from '../sheets.js';
@@ -74,7 +74,7 @@ export function Production() {
 
     ${b && html`<div class="grid4">
       <div class="tile"><p class="lab">Pâte</p><p class="val">${b.doughTemp != null ? E.fmt.temp(b.doughTemp) : '—'}</p></div>
-      <div class="tile"><p class="lab">pH pâte</p><p class="val">${b.phEndBulk != null ? E.fmt.ph(b.phEndBulk) : b.phStarter != null ? E.fmt.ph(b.phStarter) : '—'}</p></div>
+      <div class="tile"><p class="lab">pH pâte</p><p class="val" style=${(() => { const k = b.phEndBulk != null ? 'bulk' : 'lev'; const t = E.phStatus(k, b.phEndBulk ?? b.phStarter); return t && t !== 'ok' ? 'color:var(--warn)' : ''; })()}>${b.phEndBulk != null ? E.fmt.ph(b.phEndBulk) : b.phStarter != null ? E.fmt.ph(b.phStarter) : '—'}</p></div>
       <div class="tile"><p class="lab">Cuisine</p><p class="val">${E.fmt.temp(b.kitchenTemp)}</p></div>
       <button class="btn sm" style="border-style:dashed;min-height:52px;background:transparent" onClick=${() => openSheet(MeasureSheet, { bakeId: b.id })}>+ Mesure</button>
     </div>`}
@@ -144,6 +144,7 @@ function BakeCard({ b, now }) {
         return html`<div style=${`flex:1;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;${done ? 'background:#2F6B3A;color:#fff' : cur ? 'background:#F6E3D3;color:#7A3410;border:2px solid #E07B3C' : 'background:#3A2F25;color:#CFC2B2'}`}>${done ? '✓ ' : ''}${E.fmt.time(t)}</div>`;
       })}</div></div>`}
     ${s.detail && html`<p class="small" style="color:var(--cream-text)">${s.detail}</p>`}
+    ${b.current === E.waterStepIndex(b.steps) && html`<p class="small semi" style="color:#F3B37A">Eau à ${E.fmt.num(Math.round(E.waterTemp(b.kitchenTemp ?? S.state.settings.kitchenTemp)))} °C pour une pâte à ${E.fmt.num(E.METHOD.doughTarget)} °C</p>`}
     ${(() => { const c = calendarStatus(b); return html`<button class="pill" style=${`border:0;align-self:flex-start;min-height:32px;${c.tone === 'warn' ? 'background:#F6E3D3;color:#7A3410' : c.tone === 'ok' ? 'background:#2F4A33;color:#CFE8C9' : 'background:#3A2F25;color:#E9E1D5'}`} onClick=${() => openSheet(CalendarSheet, { bakeId: b.id })}><${Icon} name=${c.tone === 'warn' ? 'warn' : 'cal'} size=${14} />${c.text}${c.tone === 'ok' ? ' ✓' : ' ›'}</button>`; })()}
     <div class="row">
       <button class="btn bright grow" onClick=${() => { unlockAudio(); if (completeStep(b.id)) endFlow(b.id); }}>Étape terminée</button>

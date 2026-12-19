@@ -160,12 +160,13 @@ export function RiseChart({ input, reference, measures = [], start, maxHours = 1
 }
 
 // ───────────── Planning ─────────────
-export function Timeline({ steps, current, compact }) {
+export function Timeline({ steps, current, compact, kitchen }) {
+  const wi = kitchen != null ? E.waterStepIndex(steps) : -1;
   return html`<div class="tl">
     ${steps.map((s, i) => {
       const done = !!s.completedAt;
       const color = done ? 'var(--green)' : i === current ? 'var(--accent)' : (['takeOut', 'feed', 'proof'].includes(s.role) ? 'var(--blue)' : 'var(--accent)');
-      const sub = s.quiet ? 'Tombe la nuit · ' + E.fmt.dur(E.stepMinutes(s)) : [s.detail, E.fmt.dur(E.stepMinutes(s)) + (s.adjusted ? ' (ajusté)' : '')].filter(Boolean).join(' · ');
+      const sub = s.quiet ? 'Tombe la nuit · ' + E.fmt.dur(E.stepMinutes(s)) : [s.detail, i === wi && !done ? `eau à ${E.fmt.num(Math.round(E.waterTemp(kitchen)))} °C` : null, E.fmt.dur(E.stepMinutes(s)) + (s.adjusted ? ' (ajusté)' : '')].filter(Boolean).join(' · ');
       return html`<div class="it" style=${compact ? 'min-height:38px' : ''}>
         <div class="tm"><p class="small bold num" style=${s.quiet ? 'color:var(--danger)' : ''}>${E.fmt.time(s.start)}</p><p class="xs muted">${E.fmt.weekday(s.start)}</p></div>
         <div class="rail"><i style=${`background:${color}`}></i><b></b></div>
@@ -208,4 +209,11 @@ export function Toaster() {
   const [t, setT] = useState(null);
   useEffect(() => { toastSet = (x) => { setT(x); clearTimeout(toastSet.tm); toastSet.tm = setTimeout(() => setT(null), 3200); }; }, []);
   return t && html`<div class="toast" role="status">${t}</div>`;
+}
+
+/** Repère de pH sous une saisie : rien si dans la plage, sinon un conseil en orange. */
+export function PhNote({ kind, value }) {
+  const st = E.phStatus(kind, value);
+  if (!st || st === 'ok') return st === 'ok' ? html`<p class="xs" style="color:var(--green);padding:0 0 8px">Dans la plage repère (${E.METHOD.ph[kind].map((v) => E.fmt.ph(v)).join('–')})</p>` : null;
+  return html`<p class="xs" style="color:var(--warn);padding:0 0 8px;line-height:1.4">Hors repère (${E.METHOD.ph[kind].map((v) => E.fmt.ph(v)).join('–')}) : ${E.PH_TIPS[kind][st]}</p>`;
 }

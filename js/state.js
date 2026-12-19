@@ -48,15 +48,22 @@ export function useApp() {
   return S.state;
 }
 
+// Les apprêts « au frigo » des recettes enregistrées avant la v1.4 suivent la température du frigo.
+const isFridgeStep = (t) => t.cold ?? (t.role === 'proof' && /frigo/i.test(t.title || ''));
+
 function normalize(s) {
   const st = s || {};
+  (st.recipes || []).forEach((r) => r.steps.forEach((t) => { if (t.cold === undefined) t.cold = isFridgeStep(t); }));
+  const settings = { ...DEFAULT_SETTINGS, ...(st.settings || {}) };
+  settings.method = E.normalizeMethod(settings.method);
+  E.applyMethod(settings.method);
   return {
     v: 1,
     starters: st.starters || [],
     recipes: st.recipes || [],
     bakes: st.bakes || [],
     flours: st.flours || [],
-    settings: { ...DEFAULT_SETTINGS, ...(st.settings || {}) },
+    settings,
     acks: st.acks || {},
     snooze: st.snooze || {},
   };
@@ -112,7 +119,7 @@ export function isRising(s, now = Date.now()) {
 }
 export function starterStatus(s, now = Date.now()) {
   if (isRising(s, now)) return { label: 'En pousse', tone: 'green' };
-  return s.storage === 'room' ? { label: 'À température ambiante', tone: 'brown' } : { label: `Au frigo · ${E.fmt.num(s.fridgeTemp)} °C`, tone: 'blue' };
+  return s.storage === 'room' ? { label: 'À température ambiante', tone: 'brown' } : { label: `Au frigo · ${E.fmt.num(E.METHOD.fridgeTemp)} °C`, tone: 'blue' };
 }
 export function starterInput(s, roomTemp) {
   const i = { ...E.defaultInput(), ...(s.pref || {}), blend: s.blend, calibration: learnedCalibration(s) };
@@ -282,4 +289,15 @@ export async function deleteBake(id) {
   const b = byId(S.state.bakes, id);
   for (const pid of b?.photoIds || []) await deletePhoto(pid).catch(() => {});
   update((x) => { x.bakes = x.bakes.filter((y) => y.id !== id); });
+}
+
+// ───────────── Méthode et fermentation ─────────────
+export function setMethod(patch) {
+  update((x) => {
+    x.settings.method = E.normalizeMethod({ ...x.settings.method, ...patch });
+    E.applyMethod(x.settings.method);
+  });
+}
+export function resetMethod() {
+  update((x) => { x.settings.method = E.normalizeMethod({}); E.applyMethod(x.settings.method); });
 }

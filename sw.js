@@ -1,11 +1,11 @@
 // Service worker : met toute l'app en cache pour qu'elle fonctionne sans réseau.
 // À chaque nouvelle version, changez VERSION : l'app se met à jour à l'ouverture suivante.
-const VERSION = 'levain-v1.3.0';
+const VERSION = 'levain-v1.4.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/engine.js', './js/seed.js', './js/state.js', './js/store.js', './js/tasks.js',
   './js/services.js', './js/sheets.js', './js/components.js', './js/calendar.js',
-  './js/views/production.js', './js/views/bake.js', './js/views/levain.js', './js/views/recipes.js', './js/views/other.js', './js/views/photo.js', './js/views/calendar.js', './js/views/newprod.js',
+  './js/views/production.js', './js/views/bake.js', './js/views/levain.js', './js/views/recipes.js', './js/views/other.js', './js/views/photo.js', './js/views/calendar.js', './js/views/newprod.js', './js/views/method.js',
   './vendor/preact.js', './vendor/hooks.js', './vendor/htm.js',
   './fonts/fraunces-latin-500-normal.woff2', './fonts/fraunces-latin-700-normal.woff2',
   './fonts/inter-latin-400-normal.woff2', './fonts/inter-latin-500-normal.woff2', './fonts/inter-latin-600-normal.woff2', './fonts/inter-latin-700-normal.woff2',

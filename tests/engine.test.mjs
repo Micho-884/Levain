@@ -192,3 +192,38 @@ test('recettes de départ cohérentes', () => {
     assert.ok(r.steps.filter(E.isFlexible).length === 1, r.name);
   }
 });
+
+test('pas la nuit : le planning « maintenant » évite la nuit', () => {
+  const quiet = { start: 1380, end: 420 };
+  for (const r of seedRecipes()) {
+    for (const h of [9, 14, 20]) {
+      const p = E.planForward(r.steps, new Date(2026, 11, 19, h).getTime(), { kitchenTemp: 22, quiet });
+      assert.equal(p.conflicts.length, 0, `${r.name} à ${h} h`);
+      assert.ok(p.start >= new Date(2026, 11, 19, h).getTime());
+    }
+  }
+});
+
+test('heure de pain prêt sans nuit la plus proche', () => {
+  const r = seedRecipes()[0], quiet = { start: 1380, end: 420 };
+  const target = new Date(2026, 11, 21, 19).getTime();
+  const p = E.planBackward(r.steps, target, { kitchenTemp: 22, quiet });
+  assert.ok(p.conflicts.length > 0);
+  const alt = E.nearestQuietReady(r.steps, target, { kitchenTemp: 22, quiet });
+  assert.ok(alt && alt.conflicts.length === 0);
+});
+
+test('% entiers et ajustement des farines', () => {
+  const base = [{ name: 'T65', role: 'flour', percent: 90 }, { name: 'T80', role: 'flour', percent: 10 },
+    { name: 'Eau', role: 'water', percent: 75 }, { name: 'Sel', role: 'salt', percent: 2 }];
+  const it = E.scale(base, 800).map((g) => ({ ...g, grams: Math.round(g.grams) }));
+  const a = E.setPercent(it, 0, 70);
+  assert.deepEqual(a.map((i) => i.percent), [70, 30, 75, 2]);
+  assert.ok(Math.abs(a.reduce((s, i) => s + i.grams, 0) - 800) <= 2);
+  const b = E.setPercent(it, 2, 80);
+  assert.deepEqual(b.map((i) => i.percent), [90, 10, 80, 2]);
+  const r = E.roundPercents([{ role: 'flour', percent: 33.3 }, { role: 'flour', percent: 33.3 }, { role: 'flour', percent: 33.4 }]);
+  assert.equal(r.reduce((s, i) => s + i.percent, 0), 100);
+  const g = E.percentsFromGrams([{ role: 'flour', grams: 500 }, { role: 'water', grams: 360 }]);
+  assert.deepEqual(g.map((i) => i.percent), [100, 72]);
+});

@@ -2,7 +2,7 @@
 import { html, useState } from '../ui.js';
 import * as E from '../engine.js';
 import { S, useApp, update, byId, activeStarters, selectedStarter, sortedFeedings, lastFeeding, starterStatus, starterInput, isNeglected, daysSinceFeed, isRising, predictedPeak, learnedCalibration, newStarter } from '../state.js';
-import { Icon, Back, Chips, Stepper, Switch, DecimalInput, Sheet, RiseChart, Jar, go, toast } from '../components.js';
+import { Icon, Back, Chips, Stepper, Switch, DecimalInput, Sheet, RiseChart, Jar, PhNote, go, toast } from '../components.js';
 import { openSheet } from '../sheets.js';
 
 const pillTone = (t) => (t === 'green' ? 'green' : t === 'blue' ? 'blue' : 'brown');
@@ -67,7 +67,7 @@ function FeedingRow({ f }) {
     <div><p class="small semi">${E.fmt.day(f.date)} · ratio ${E.ratioLabel(f.input.ratio)}</p>
       <p class="xs muted">${E.fmt.grams(f.starterG)} levain · ${E.fmt.grams(f.waterG)} eau · ${E.fmt.grams(f.flourG)} farine</p></div>
     <div style="text-align:right">${f.peakAt && html`<p class="small semi" style="color:var(--green)">${f.peakRise ? '×' + E.fmt.num(f.peakRise) + ' en ' : 'Pic en '}${E.fmt.durH((f.peakAt - f.date) / E.HOUR)}</p>`}
-      ${f.ph != null && html`<p class="xs" style="color:var(--blue)">pH ${E.fmt.ph(f.ph)}</p>`}</div>
+      ${f.ph != null && html`<p class="xs" style=${`color:${['low', 'high'].includes(E.phStatus('lev', f.ph)) ? 'var(--warn)' : 'var(--blue)'}`}>pH ${E.fmt.ph(f.ph)}</p>`}</div>
   </div>`;
 }
 
@@ -149,7 +149,7 @@ export function StarterEdit({ id }) {
       <label class="field"><span>Seconde farine</span><select class="input" value=${second} onChange=${(e) => setSecond(e.target.value)}><option value="">Aucune</option>${flourOpts}</select></label>
     </div>
     <div class="field"><span>Conservation</span><${Chips} options=${['fridge', 'room']} value=${storage} onChange=${setStorage} label=${(v) => (v === 'fridge' ? 'Au frigo' : 'Température ambiante')} /></div>
-    ${storage === 'fridge' && html`<div class="between"><span class="small">Température du frigo</span><${Stepper} value=${fridge} min=${1} max=${10} onChange=${setFridge} format=${(v) => v + ' °C'} label="Température du frigo" /></div>`}
+    ${storage === 'fridge' && html`<p class="xs muted">Frigo à ${E.fmt.num(E.METHOD.fridgeTemp)} °C · se règle dans Réglages › Méthode et fermentation.</p>`}
     <label class="field"><span>Notes</span><textarea class="input" value=${notes} onInput=${(e) => setNotes(e.target.value)} placeholder="Origine, habitudes…"></textarea></label>
     <button class="btn primary" disabled=${!name.trim()} onClick=${save}>Enregistrer</button>
     ${s && html`<button class="btn" style="color:var(--danger)" onClick=${() => openSheet(DeleteStarterSheet, { id })}><${Icon} name="trash" size=${18} />Supprimer ce levain</button>`}
@@ -309,7 +309,7 @@ export function FeedView({ id, target }) {
     [E.fmt.time(t0), 'Mélanger', `${E.fmt.grams(plan.starter)} levain + ${E.fmt.grams(plan.water)} eau + ${E.fmt.grams(plan.flour)} farine`, 'var(--accent)'],
     [E.fmt.time(t0), `Pousse à ${room} °C`, `Doit doubler de volume · ${E.fmt.dur(pMin)}${peakMin != null ? ' (modifié)' : ''}`, 'var(--accent)'],
     [E.fmt.time(peak), 'Pic d’activité', `×${E.fmt.num(E.peakRise(input))} · prêt à utiliser · noter le pH`, 'var(--accent)'],
-    [E.fmt.time(fridge ? fridgeAt : peak), fridge ? `Au frigo à ${E.fmt.num(s.fridgeTemp)} °C` : 'Reste à température ambiante', fridge && fridgeDelay ? `${E.fmt.dur(fridgeDelay)} après le pic` : 'Dès le pic', 'var(--blue)'],
+    [E.fmt.time(fridge ? fridgeAt : peak), fridge ? `Au frigo à ${E.fmt.num(E.METHOD.fridgeTemp)} °C` : 'Reste à température ambiante', fridge && fridgeDelay ? `${E.fmt.dur(fridgeDelay)} après le pic` : 'Dès le pic', 'var(--blue)'],
     [E.fmt.weekday(nextAt).slice(0, 4) + ' ' + E.fmt.time(nextAt), 'Prochain rafraîchi', `${E.fmt.day(nextAt)} · rappel dans Production`, 'var(--blue)'],
   ];
   return html`<main class="screen">
@@ -322,6 +322,7 @@ export function FeedView({ id, target }) {
       <div class="listrow"><span class="grow">Cuisine</span><${Chips} compact options=${[20, 22, 24, 26]} value=${room} onChange=${setRoom} label=${(v) => v + '°'} /></div>
       <div class="listrow"><span class="grow">Eau</span><${Stepper} value=${water} min=${5} max=${40} onChange=${setWater} format=${(v) => v + ' °C'} label="Température de l’eau" /></div>
       <div class="listrow"><span class="grow">pH au pic <span class="xs muted">· facultatif</span></span><${DecimalInput} value=${ph} onChange=${setPh} label="pH au pic" /></div>
+      <${PhNote} kind="lev" value=${ph} />
     </section>
     <section class="card dark stack" style="gap:8px">
       <div class="grid3">${[['Levain', plan.starter], [`Eau à ${water} °C`, plan.water], ['Farine', plan.flour]].map(([l, g]) => html`<div><p class="xs" style="color:var(--cream-label)">${l}</p><p class="big num">${E.fmt.grams(g)}</p></div>`)}</div>

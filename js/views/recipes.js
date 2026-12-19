@@ -60,7 +60,7 @@ export function RecipeDetail({ id }) {
     <div class="grid4">${scaled.map((i) => html`<div class="tile"><p class="serif bold num" style="font-size:17px">${E.fmt.grams(i.grams)}</p><p class="lab" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${i.name}</p></div>`)}</div>
     <a class="btn" href=${'#/recettes/' + id + '/formule'}>Liste des ingrédients en %</a>
     <div class="between"><h2>Étapes & rappels</h2><span class="xs semi" style="color:var(--green)">${plan.steps.filter((s) => s.active || s.notify).length} rappels</span></div>
-    <div class="card"><${Timeline} steps=${plan.steps} /></div>
+    <div class="card"><${Timeline} steps=${plan.steps} kitchen=${st.settings.kitchenTemp} /></div>
     <a class="btn primary" href=${'#/production/nouvelle?r=' + id}><${Icon} name="oven" size=${18} />Faire cette recette</a>
     ${starter && html`<p class="xs muted">Rafraîchi calculé pour ${starter.name} à ${st.settings.kitchenTemp} °C.</p>`}
     <button class="btn" style="color:var(--danger);margin-top:8px" onClick=${() => openSheet(DeleteRecipeSheet, { id })}><${Icon} name="trash" size=${18} />Supprimer cette recette</button>
@@ -93,6 +93,7 @@ export function FormulaView({ id }) {
       <tfoot><tr><th scope="row" style="text-align:left;padding:10px 14px">Total pâte</th><td style="text-align:right;padding:10px 14px;color:var(--muted);white-space:nowrap">${E.fmt.pct(E.totalPercent(r.ingredients), 0)}</td>
         <td class="serif" style="text-align:right;padding:10px 14px;font-weight:700;font-size:17px">${E.fmt.grams(total)}</td></tr></tfoot>
     </table>
+    <p class="small" style="padding:0 4px">Eau à <b>${E.fmt.num(Math.round(E.waterTemp(st.settings.kitchenTemp)))} °C</b> pour une pâte à ${E.fmt.num(E.METHOD.doughTarget)} °C (cuisine à ${E.fmt.num(st.settings.kitchenTemp)} °C)</p>
     <div class="grid2">
       <div class="tile"><p class="lab">Hydratation réelle</p><p class="val">${E.fmt.pct(E.trueHydration(r.ingredients, r.levainHydration), 1)}</p><p class="lab">eau du levain comprise</p></div>
       <div class="tile"><p class="lab">Farine totale</p><p class="val">${E.fmt.grams(E.totalFlourGrams(r.ingredients, total, r.levainHydration))}</p><p class="lab">farine du levain comprise</p></div>
@@ -177,7 +178,7 @@ export function RecipeEdit({ id }) {
     <section class="card list" style="padding:4px 14px">
       ${r.steps.map((s, i) => html`<div>
         <div class="listrow"><button class="grow" style="border:0;background:none;text-align:left;padding:0" aria-expanded=${open === i ? 'true' : 'false'} onClick=${() => setOpen(open === i ? null : i)}>
-            <p class="small semi">${s.title || 'Sans titre'}</p><p class="xs muted">${E.fmt.dur(s.minutes)}${E.isFlexible(s) ? ' · flexible' : ''}${s.temperatureSensitive ? ' · selon la température' : ''}${s.folds ? ' · ' + s.folds + ' rabats' : ''}</p></button>
+            <p class="small semi">${s.title || 'Sans titre'}</p><p class="xs muted">${E.fmt.dur(s.minutes)}${E.isFlexible(s) ? ' · flexible' : ''}${s.temperatureSensitive ? ' · selon la température' : ''}${s.cold ? ' · au frigo' : ''}${s.folds ? ' · ' + s.folds + ' rabats' : ''}</p></button>
           <button class="iconbtn" style="width:34px;height:34px" aria-label="Monter" onClick=${() => set('steps', move(r.steps, i, -1))}>↑</button>
           <button class="iconbtn" style="width:34px;height:34px" aria-label="Descendre" onClick=${() => set('steps', move(r.steps, i, 1))}>↓</button></div>
         ${open === i && html`<div class="stack" style="padding:4px 0 12px">
@@ -185,7 +186,8 @@ export function RecipeEdit({ id }) {
           <input class="input" aria-label="Détail" placeholder="Détail" value=${s.detail} onInput=${(e) => setStep(i, 'detail', e.target.value)} />
           <select class="input" aria-label="Type d’étape" value=${s.role} onChange=${(e) => setStep(i, 'role', e.target.value)}>${Object.entries(E.ROLES).map(([v, l]) => html`<option value=${v}>${l}</option>`)}</select>
           <div class="between"><span class="small">Durée</span><${Stepper} value=${s.minutes} step=${5} min=${5} max=${2880} onChange=${(v) => setStep(i, 'minutes', v)} format=${E.fmt.dur} label="Durée" /></div>
-          <div class="between"><span class="small">Varie avec la température</span><${Switch} on=${!!s.temperatureSensitive} onChange=${(v) => setStep(i, 'temperatureSensitive', v)} label="Varie avec la température" /></div>
+          <div class="between"><span class="small">Varie avec la température de la cuisine</span><${Switch} on=${!!s.temperatureSensitive} onChange=${(v) => set('steps', r.steps.map((x, j) => (j === i ? { ...x, temperatureSensitive: v, cold: v ? false : x.cold } : x)))} label="Varie avec la température de la cuisine" /></div>
+          <div class="between"><span class="small">Au frigo (varie avec la température du frigo)</span><${Switch} on=${!!s.cold} onChange=${(v) => set('steps', r.steps.map((x, j) => (j === i ? { ...x, cold: v, temperatureSensitive: v ? false : x.temperatureSensitive } : x)))} label="Au frigo" /></div>
           <div class="between"><span class="small">Durée flexible (évite la nuit)</span><${Switch} on=${E.isFlexible(s)} onChange=${(v) => set('steps', r.steps.map((x, j) => (j === i ? { ...x, minMinutes: v ? Math.round(x.minutes * 0.75) : null, maxMinutes: v ? Math.round(x.minutes * 1.25) : null } : x)))} label="Durée flexible" /></div>
           ${E.isFlexible(s) && html`<div class="between"><span class="small">Minimum</span><${Stepper} value=${s.minMinutes} step=${15} min=${5} max=${s.maxMinutes} onChange=${(v) => setStep(i, 'minMinutes', v)} format=${E.fmt.dur} label="Minimum" /></div>
             <div class="between"><span class="small">Maximum</span><${Stepper} value=${s.maxMinutes} step=${15} min=${s.minMinutes} max=${2880} onChange=${(v) => setStep(i, 'maxMinutes', v)} format=${E.fmt.dur} label="Maximum" /></div>`}

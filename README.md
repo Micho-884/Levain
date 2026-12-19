@@ -90,3 +90,19 @@ Mise à jour depuis la v1.0 : remplacez tout le contenu du dépôt par celui du 
   - « Supprimer » remplace « Archiver » ; les anciens levains archivés apparaissent dans Mes levains ;
   - seconde farine facultative, sans part à régler ;
   - le planning du rafraîchi se modifie : heure du mélange, durée jusqu'au pic, mise au frigo, prochain rafraîchi.
+
+## Nouveautés v1.4 · Méthode et fermentation
+
+Allez dans Réglages › **Méthode et fermentation**. Chaque valeur de cette page est utilisée par les calculs du planning, pour le pain comme pour le levain :
+
+| Réglage | Effet |
+|---|---|
+| Température de référence, écart qui double les durées | Durée des étapes « selon la température » (rafraîchi, pointage, apprêt à température ambiante) selon la température de la cuisine |
+| Température du frigo | Durée des étapes « au frigo » (écrites pour 5 °C) et heures affichées |
+| Temps jusqu'au pic par ratio, levain dur | Pic du levain : courbe, rappels, durée du rafraîchi dans les recettes |
+| Marge avant/après le pic | Ce que « Pas la nuit » peut décaler |
+| Facteur de durée des farines | Vitesse du levain selon sa farine |
+| Pâte visée, échauffement, levain compté | Température de l'eau, affichée à l'étape où l'on verse l'eau |
+| Repères de pH | Conseils en orange quand une mesure sort de la plage |
+
+Dans l'éditeur de recette, chaque étape peut être marquée « varie avec la température de la cuisine » ou « au frigo ». La méthode se partage ou s'importe sous forme de fichier.

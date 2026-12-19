@@ -10,6 +10,7 @@ import { StarterHome, StartersList, StarterEdit, StarterDetail, CurveView, FeedV
 import { RecipesList, RecipeDetail, FormulaView, RecipeEdit } from './views/recipes.js';
 import { BakePage } from './views/bake.js';
 import { NewProduction } from './views/newprod.js';
+import { MethodView } from './views/method.js';
 import { Fournil, FlourEdit, Realisation, Settings } from './views/other.js';
 
 function parse(hash) {
@@ -43,7 +44,7 @@ function Route({ route }) {
       if (b === 'farine') return html`<${FlourEdit} id=${c === 'nouvelle' ? null : c} />`;
       return html`<${Fournil} tab=${b || 'galerie'} />`;
     case 'realisation': return html`<${Realisation} id=${b} />`;
-    case 'reglages': return html`<${Settings} />`;
+    case 'reglages': return b === 'methode' ? html`<${MethodView} />` : html`<${Settings} />`;
     default:
       if (b === 'nouvelle') return html`<${NewProduction} recipeId=${q.r || null} />`;
       return html`<${Production} />`;

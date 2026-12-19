@@ -129,6 +129,61 @@ export const mixTemperature = (i) => (i.waterTemp + i.flourTemp + i.roomTemp) / 
 export const effectiveTemperature = (i) => (mixTemperature(i) + i.roomTemp) / 2;
 export const temperatureFactor = (c) => Math.pow(2, (FERMENT.referenceTemp - c) / FERMENT.degreesPerDoubling);
 
+// ───────────────────────── Méthode (Réglages › Méthode et fermentation) ─────────────────────────
+// Valeurs génériques, modifiables par l'utilisateur. applyMethod() les recopie dans les
+// constantes utilisées par tous les calculs (durées, levain, farines, frigo, pH, eau).
+export const FRIDGE_REF_TEMP = 5; // les durées « au frigo » des recettes sont écrites pour 5 °C
+export const METHOD_DEFAULTS = {
+  referenceTemp: 24, degreesPerDoubling: 8, fridgeTemp: 5,
+  peak: { r111: 4, r122: 6, r155: 10, r11010: 14 },
+  stiffSlowdown: 1.3, feedBefore: 60, feedAfter: 120,
+  flours: { t45: 1.15, t55: 1.12, t65: 1.1, t80: 1, t110: 0.92, t150: 0.88, seigle: 0.8, epeautre: 0.95 },
+  doughTarget: 24, friction: 4, withLevain: false,
+  ph: { lev: [3.8, 4.2], bulk: [4.8, 5.2], bread: [4.0, 4.6] },
+};
+export const METHOD = JSON.parse(JSON.stringify(METHOD_DEFAULTS));
+
+export function normalizeMethod(m = {}) {
+  const d = METHOD_DEFAULTS;
+  return { ...d, ...m, peak: { ...d.peak, ...(m.peak || {}) }, flours: { ...d.flours, ...(m.flours || {}) }, ph: { ...d.ph, ...(m.ph || {}) } };
+}
+
+export function applyMethod(m) {
+  const x = normalizeMethod(m);
+  Object.assign(METHOD, JSON.parse(JSON.stringify(x)));
+  FERMENT.referenceTemp = x.referenceTemp;
+  FERMENT.degreesPerDoubling = x.degreesPerDoubling;
+  FERMENT.stiffSlowdown = x.stiffSlowdown;
+  const p = x.peak;
+  FERMENT.baseTable = [[1, Math.min(p.r111, Math.max(0.5, p.r111 * 0.75))], [2, p.r111], [4, p.r122], [10, p.r155], [20, p.r11010]];
+  FEED_WINDOW.before = x.feedBefore;
+  FEED_WINDOW.after = x.feedAfter;
+  for (const [k, v] of Object.entries(x.flours)) if (FLOURS[k]) FLOURS[k].speed = v;
+  return METHOD;
+}
+
+/** Facteur de durée des étapes au frigo selon la température du frigo. */
+export const fridgeFactor = () => Math.pow(2, (FRIDGE_REF_TEMP - METHOD.fridgeTemp) / METHOD.degreesPerDoubling);
+
+/** Température de base et température de l'eau (farine et levain à la température de la cuisine). */
+export const doughBase = () => METHOD.doughTarget * (METHOD.withLevain ? 4 : 3) - METHOD.friction;
+export const waterTemp = (kitchen) => doughBase() - kitchen * (METHOD.withLevain ? 3 : 2);
+
+/** Index de l'étape où l'on verse l'eau (autolyse, sinon pétrissage). */
+export const waterStepIndex = (steps) => { const a = steps.findIndex((s) => s.role === 'autolyse'); return a >= 0 ? a : steps.findIndex((s) => s.role === 'mix'); };
+
+/** Repères de pH : null si pas de valeur, sinon 'ok' | 'low' | 'high'. */
+export function phStatus(kind, v) {
+  if (v == null || !METHOD.ph[kind]) return null;
+  const [a, b] = METHOD.ph[kind];
+  return v < a ? 'low' : v > b ? 'high' : 'ok';
+}
+export const PH_TIPS = {
+  lev: { low: 'Levain très acide (pic dépassé) : rafraîchissez-le avant de l’utiliser.', high: 'Levain peu acide : il n’est peut-être pas encore au pic.' },
+  bulk: { low: 'Pâte très acide : raccourcissez le pointage la prochaine fois.', high: 'Pâte peu acide : le pointage n’est peut-être pas terminé.' },
+  bread: { low: 'Pain très acidulé : levain plus jeune ou pointage plus court la prochaine fois.', high: 'Pain peu acidulé : levain plus mûr ou pointage plus long la prochaine fois.' },
+};
+
 export function baseHours(dilution) {
   const t = FERMENT.baseTable;
   if (dilution <= t[0][0]) return t[0][1];
@@ -255,6 +310,7 @@ export function durations(templates, ctx = {}) {
   const f = temperatureFactor(ctx.kitchenTemp ?? 22);
   return templates.map((t) => {
     if (t.role === 'feed' && ctx.feedHours) return Math.max(5, round5(ctx.feedHours * 60));
+    if (t.cold) return Math.max(5, round5(t.minutes * fridgeFactor()));
     if (t.temperatureSensitive) return Math.max(5, round5(t.minutes * f));
     return t.minutes;
   });
@@ -280,7 +336,7 @@ export function build(templates, durs, startMs) {
     const s = t;
     t += durs[i] * MIN;
     return {
-      id: uid('st'), tplId: tpl.id, title: tpl.title, detail: tpl.detail || '', role: tpl.role || 'other',
+      id: uid('st'), tplId: tpl.id, title: tpl.cold ? tpl.title.replace(/\d+(?:[.,]\d+)?\s?°C/, `${fmt.num(METHOD.fridgeTemp)} °C`) : tpl.title, detail: tpl.detail || '', role: tpl.role || 'other',
       start: s, end: t, active: tpl.isActive !== false, notify: tpl.notify !== false, measurePH: !!tpl.measurePH,
       folds: tpl.folds || 0, foldInterval: tpl.foldInterval || 30,
       minMinutes: tpl.minMinutes ?? null, maxMinutes: tpl.maxMinutes ?? null,

@@ -86,7 +86,7 @@ export function NewProduction({ recipeId }) {
         <p class="small" style="line-height:1.4"><b>${plan.conflicts.length} étape${plan.conflicts.length > 1 ? 's' : ''} tombe${plan.conflicts.length > 1 ? 'nt' : ''} la nuit</b>${night ? ' : impossible de l’éviter avec cette heure de pain prêt.' : '. Activez « Pas la nuit » pour l’éviter.'}</p>
         ${alt && html`<button class="btn sm" style="align-self:flex-start" onClick=${() => setTarget(alt.end)}><${Icon} name="moon" size=${16} />Pain prêt ${E.fmt.dayTime(alt.end).toLowerCase()} : sans étape la nuit</button>`}
       </section>`}
-      <div class="card"><${Timeline} steps=${plan.steps} compact /></div>
+      <div class="card"><${Timeline} steps=${plan.steps} compact kitchen=${kitchen} /></div>
       ${busy && startsNow && html`<p class="xs muted">Une production est déjà en cours : celle-ci sera programmée et démarrera à la fin de l’autre.</p>`}
       <button class="btn primary" disabled=${late} onClick=${launch}>${startsNow && !busy ? 'Lancer la production' : 'Programmer la production'}</button>`}
     ${!r && html`<p class="small muted">Choisissez une recette pour voir le planning de ses étapes.</p>`}

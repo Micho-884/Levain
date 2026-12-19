@@ -2,7 +2,7 @@
 import { html, useState, useRef } from '../ui.js';
 import * as E from '../engine.js';
 import { S, useApp, byId, update, snoozeTask, changeDuration, saveChanges, foldTimesOf, completeStep, finishBake, cancelBake, beginBake } from '../state.js';
-import { Sheet, Chips, Radio, Switch, Stepper, DecimalInput, Stars, Icon, Timeline, Back, go, toast } from '../components.js';
+import { Sheet, Chips, Radio, Switch, Stepper, DecimalInput, Stars, Icon, Timeline, Back, PhNote, go, toast } from '../components.js';
 import { openSheet, closeSheet } from '../sheets.js';
 import { addPhoto, photoURL } from '../services.js';
 import { PhotoImg } from './photo.js';
@@ -124,8 +124,11 @@ export function MeasureSheet({ bakeId, onClose }) {
     <h2 style="font-size:22px">Mesures</h2>
     <div class="card list" style="padding:4px 14px">
       <div class="listrow"><span class="grow">pH du levain</span><${DecimalInput} value=${v.phStarter} onChange=${set('phStarter')} label="pH du levain" /></div>
+      <${PhNote} kind="lev" value=${v.phStarter} />
       <div class="listrow"><span class="grow">pH fin de pointage</span><${DecimalInput} value=${v.phEndBulk} onChange=${set('phEndBulk')} label="pH fin de pointage" /></div>
+      <${PhNote} kind="bulk" value=${v.phEndBulk} />
       <div class="listrow"><span class="grow">pH du pain</span><${DecimalInput} value=${v.phBread} onChange=${set('phBread')} label="pH du pain" /></div>
+      <${PhNote} kind="bread" value=${v.phBread} />
       <div class="listrow"><span class="grow">Température de la pâte (°C)</span><${DecimalInput} value=${v.doughTemp} onChange=${set('doughTemp')} label="Température de la pâte" /></div>
     </div>
     <button class="btn primary block" onClick=${save}>Enregistrer</button>
@@ -234,8 +237,11 @@ export function ReviewSheet({ bakeId, onClose }) {
       <${PhotoButtons} bakeId=${bakeId} /></div>
     <div class="card list" style="padding:4px 14px">
       <div class="listrow"><span class="grow">pH du levain</span><${DecimalInput} value=${b.phStarter} onChange=${(v) => set('phStarter', v)} label="pH du levain" /></div>
+      <${PhNote} kind="lev" value=${b.phStarter} />
       <div class="listrow"><span class="grow">pH fin de pointage</span><${DecimalInput} value=${b.phEndBulk} onChange=${(v) => set('phEndBulk', v)} label="pH fin de pointage" /></div>
+      <${PhNote} kind="bulk" value=${b.phEndBulk} />
       <div class="listrow"><span class="grow">pH du pain</span><${DecimalInput} value=${b.phBread} onChange=${(v) => set('phBread', v)} label="pH du pain" /></div>
+      <${PhNote} kind="bread" value=${b.phBread} />
     </div>
     <label class="field"><span>Farine utilisée</span>
       <select class="input" value=${b.flourId || ''} onChange=${(e) => set('flourId', e.target.value || null)}>
@@ -259,7 +265,7 @@ export function BakePage({ id }) {
     <p class="small muted">${b.status === 'planned' ? 'Programmée · début ' + E.fmt.dayTime(b.steps[0].start).toLowerCase() : 'Pain prêt ' + E.fmt.dayTime(b.steps[b.steps.length - 1].end).toLowerCase()} · cuisine ${E.fmt.temp(b.kitchenTemp)}</p>
     ${b.status === 'planned' && html`<button class="btn primary" onClick=${() => { beginBake(id); go('#/production'); }}>Démarrer maintenant</button>`}
     ${b.status !== 'done' && b.status !== 'cancelled' && html`<button class="btn" onClick=${() => openSheet(CalendarSheet, { bakeId: id })}><${Icon} name="cal" />${b.calendar ? (needsUpdate(b) ? 'Mettre à jour les rappels du Calendrier' : 'Rappels du Calendrier (à jour)') : 'Ajouter les rappels au Calendrier'}</button>`}
-    <div class="card"><${Timeline} steps=${b.steps} current=${b.status === 'active' ? b.current : null} /></div>
+    <div class="card"><${Timeline} steps=${b.steps} current=${b.status === 'active' ? b.current : null} kitchen=${b.kitchenTemp ?? S.state.settings.kitchenTemp} /></div>
     ${b.log?.length > 0 && html`<div class="card"><h3 style="margin-bottom:8px">Journal</h3>${b.log.map((l) => html`<p class="small" style="margin:4px 0"><span class="muted">${E.fmt.time(l.at)}</span> · ${l.text}</p>`)}</div>`}
     ${b.status === 'active' && html`<button class="btn dark" onClick=${end}>Terminer la fournée</button>`}
     ${b.status !== 'done' && b.status !== 'cancelled' && html`<button class="btn" style="color:var(--danger)" onClick=${() => openSheet(CancelSheet, { bakeId: id })}>Annuler la production</button>`}
