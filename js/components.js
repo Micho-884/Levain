@@ -43,10 +43,10 @@ export function Back({ to, label }) {
 
 const TABS = [
   ['#/production', 'Production', 'dash'], ['#/levain', 'Levain', 'jar'], ['#/recettes', 'Recettes', 'book'],
-  ['#/planning', 'Planning', 'cal'], ['#/fournil', 'Mon fournil', 'oven'],
+  ['#/fournil', 'Mon fournil', 'oven'],
 ];
 export function TabBar({ route }) {
-  const alias = { fournee: 'production', realisation: 'fournil', reglages: 'levain' };
+  const alias = { planning: 'production', fournee: 'production', realisation: 'fournil', reglages: 'levain' };
   const seg = route.split('/')[1] || 'production';
   const top = '#/' + (alias[seg] || seg);
   return html`<nav class="tabbar" aria-label="Onglets">

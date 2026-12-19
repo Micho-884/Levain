@@ -43,76 +43,29 @@ export function RecipeRow({ r, href }) {
 export function RecipeDetail({ id }) {
   const st = useApp();
   const r = byId(st.recipes, id);
-  const [target, setTarget] = useState(null);
   if (!r) return html`<main class="screen"><${Back} to="#/recettes" label="Recettes" /><p>Recette introuvable.</p></main>`;
   const ctx = planContext(st);
-  const plan = target ? E.planBackward(r.steps, target, ctx) : E.planForward(r.steps, Date.now(), ctx);
-  const late = target && plan.start < Date.now() - E.MIN;
+  const plan = E.planForward(r.steps, Date.now(), ctx);
   const scaled = E.scale(r.ingredients, r.pieces * r.pieceWeight);
   const starter = selectedStarter(st);
-  const start = () => {
-    const b = createBake(r, plan, st.settings.kitchenTemp);
-    const nb = byId(S.state.bakes, b.id);
-    toast(nb.status === 'active' ? 'Fournée démarrée' : activeBake() && plan.start <= Date.now() ? 'Une fournée est déjà en cours : celle-ci est programmée' : 'Fournée programmée · rappels dans Production');
-    go(nb.status === 'active' ? '#/production' : '#/planning');
-    if (S.state.settings.calendarOffer) setTimeout(() => openSheet(CalendarSheet, { bakeId: b.id }), 50);
-  };
   return html`<main class="screen">
     <div class="between"><${Back} to="#/recettes" label="Recettes" /><a class="link" href=${'#/recettes/' + id + '/formule'}>Formule & % ›</a></div>
     <div class="between"><h1 style="font-size:28px">${r.name}</h1><a class="btn sm" href=${'#/recettes/' + id + '/modifier'}>Modifier</a></div>
     <p class="small muted">${r.pieces} × ${E.fmt.grams(r.pieceWeight)} · ${E.fmt.pct(hydrationOf(r))} d’eau</p>
-    <section class="card dark between">
-      <div><p class="over">Pain prêt le</p><p class="big" style="font-size:21px;margin-top:2px">${E.fmt.day(plan.end)} · ${E.fmt.time(plan.end)}</p>
-        <p class="xs" style="color:var(--cream-text);margin-top:2px">Départ : ${E.fmt.relDayTime(plan.start).toLowerCase()} · durée ${E.fmt.dur((plan.end - plan.start) / E.MIN)}</p>
-        ${plan.adjusted && html`<p class="xs semi" style="color:#9FD49A">Apprêt ajusté pour éviter la nuit</p>`}</div>
-      <button class="btn bright sm" style="min-height:44px" onClick=${() => openSheet(RetroSheet, { recipeId: id, initial: target, onChoose: setTarget })}>Modifier</button>
+    <section class="card dark">
+      <p class="over">Si vous commencez maintenant</p>
+      <p class="big" style="font-size:21px;margin-top:2px">Pain prêt ${E.fmt.dayTime(plan.end).toLowerCase()}</p>
+      <p class="xs" style="color:var(--cream-text);margin-top:2px">Durée ${E.fmt.dur((plan.end - plan.start) / E.MIN)} · l’heure se choisit dans « Faire cette recette »</p>
     </section>
     <div class="grid4">${scaled.map((i) => html`<div class="tile"><p class="serif bold num" style="font-size:17px">${E.fmt.grams(i.grams)}</p><p class="lab" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${i.name}</p></div>`)}</div>
     <div class="between"><h2>Étapes & rappels</h2><span class="xs semi" style="color:var(--green)">${plan.steps.filter((s) => s.active || s.notify).length} rappels</span></div>
     <div class="card"><${Timeline} steps=${plan.steps} /></div>
-    <button class="btn primary" disabled=${late} onClick=${start}>${target ? 'Programmer la fournée' : 'Démarrer la fournée'}</button>
+    <a class="btn primary" href=${'#/production/nouvelle?r=' + id}><${Icon} name="oven" size=${18} />Faire cette recette</a>
     ${starter && html`<p class="xs muted">Rafraîchi calculé pour ${starter.name} à ${st.settings.kitchenTemp} °C.</p>`}
   </main>`;
 }
 
 // ───────────── Rétro-planning ─────────────
-export function RetroSheet({ recipeId, initial, onChoose, onClose }) {
-  const st = useApp();
-  const r = byId(st.recipes, recipeId);
-  const def = () => { const d = new Date(); d.setDate(d.getDate() + 2); d.setHours(10, 0, 0, 0); return d.getTime(); };
-  const [target, setTarget] = useState(initial || def());
-  const [kitchen, setKitchen] = useState(st.settings.kitchenTemp);
-  const [night, setNight] = useState(st.settings.avoidNight);
-  const base = planContext(st, kitchen);
-  const ctx = { ...base, quiet: night ? { start: st.settings.quietStart, end: st.settings.quietEnd } : null };
-  const plan = E.planBackward(r.steps, target, ctx);
-  const late = plan.start < Date.now() - E.MIN;
-  const days = [1, 2, 3, 4].map((k) => { const d = new Date(); d.setDate(d.getDate() + k); d.setHours(0, 0, 0, 0); return d.getTime(); });
-  const td = new Date(target);
-  const setDay = (d) => { const x = new Date(d); x.setHours(td.getHours(), td.getMinutes(), 0, 0); setTarget(x.getTime()); };
-  const setHour = (h) => { const x = new Date(target); x.setHours(h, 0, 0, 0); setTarget(x.getTime()); };
-  const local = (() => { const d = new Date(target); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); })();
-  return html`<${Sheet} full onClose=${onClose} label="Rétro-planning">
-    <div class="between"><button class="back" onClick=${onClose}>Annuler</button><button class="btn sm primary" disabled=${late} onClick=${() => { onChoose(target); onClose(); }}>Valider</button></div>
-    <h1 style="font-size:28px">Rétro-planning</h1>
-    <section class="card stack" style="gap:8px">
-      <p class="small semi muted">Je veux du pain cuit le</p>
-      <div class="grid4">${days.map((d) => html`<button class=${'chip' + (new Date(d).toDateString() === td.toDateString() ? ' on' : '')} style="min-height:40px" onClick=${() => setDay(d)}>${E.fmt.day(d).split(' ').slice(0, 2).join(' ')}</button>`)}</div>
-      <div class="grid4">${[7, 10, 12, 19].map((h) => html`<button class=${'chip' + (td.getHours() === h && td.getMinutes() === 0 ? ' on' : '')} style="min-height:40px" onClick=${() => setHour(h)}>${h}:00</button>`)}</div>
-      <label class="between small"><span>Autre date</span><input class="input" style="width:auto" type="datetime-local" value=${local} onChange=${(e) => e.target.value && setTarget(new Date(e.target.value).getTime())} /></label>
-      <div class="between"><${Chips} compact options=${[20, 22, 24]} value=${kitchen} onChange=${setKitchen} label=${(v) => v + '°'} />
-        <span class="row small">Pas la nuit <${Switch} on=${night} onChange=${setNight} label="Éviter les étapes la nuit" /></span></div>
-    </section>
-    <section class=${'card ' + (late ? 'warn' : 'dark')}>
-      <p class="over" style=${late ? 'color:var(--warn)' : ''}>${late ? 'Trop tard pour cette heure' : 'Commencez le'}</p>
-      <p class="big" style="font-size:22px;margin-top:2px">${E.fmt.dayTime(plan.start)}</p>
-      <p class="xs" style="margin-top:2px;opacity:.85">${late ? 'Choisissez un jour ou une heure plus tardive.' : plan.conflicts.length ? plan.conflicts.length + ' étape(s) tombent la nuit' : plan.steps[0].title + ' · ' + plan.steps.filter((s) => s.active || s.notify).length + ' rappels'}</p>
-    </section>
-    <div class="card"><${Timeline} steps=${plan.steps} compact /></div>
-  </${Sheet}>`;
-}
-
-// ───────────── Formule ─────────────
 export function FormulaView({ id }) {
   const st = useApp();
   const r = byId(st.recipes, id);

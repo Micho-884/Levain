@@ -7,6 +7,7 @@ import { openSheet, closeSheet } from '../sheets.js';
 import { addPhoto, photoURL } from '../services.js';
 import { PhotoImg } from './photo.js';
 import { CalendarSheet } from './calendar.js';
+import { CancelSheet } from './newprod.js';
 import { needsUpdate } from '../calendar.js';
 
 /** Après un changement de planning : propose de mettre à jour les rappels du Calendrier, sinon ferme. */
@@ -261,6 +262,6 @@ export function BakePage({ id }) {
     <div class="card"><${Timeline} steps=${b.steps} current=${b.status === 'active' ? b.current : null} /></div>
     ${b.log?.length > 0 && html`<div class="card"><h3 style="margin-bottom:8px">Journal</h3>${b.log.map((l) => html`<p class="small" style="margin:4px 0"><span class="muted">${E.fmt.time(l.at)}</span> · ${l.text}</p>`)}</div>`}
     ${b.status === 'active' && html`<button class="btn dark" onClick=${end}>Terminer la fournée</button>`}
-    ${b.status !== 'done' && html`<button class="btn" style="color:var(--danger)" onClick=${() => { if (confirm('Annuler cette fournée ?')) { const had = !!b.calendar; cancelBake(id); go('#/production'); if (had) toast('Pensez à supprimer les rappels « Levain · » de cette fournée dans le Calendrier'); } }}>Annuler la fournée</button>`}
+    ${b.status !== 'done' && b.status !== 'cancelled' && html`<button class="btn" style="color:var(--danger)" onClick=${() => openSheet(CancelSheet, { bakeId: id })}>Annuler la production</button>`}
   </main>`;
 }

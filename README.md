@@ -69,3 +69,10 @@ Les rappels de la web app ne sonnent que si elle est ouverte. Pour être préven
 - La proposition automatique peut être désactivée dans Réglages.
 
 Mise à jour depuis la v1.0 : remplacez tout le contenu du dépôt par celui du zip (la version du cache est déjà passée à `levain-v1.1.0` dans `sw.js`).
+
+## Nouveautés v1.2
+
+- Les onglets Planning et Production sont fusionnés : tout se passe dans **Production**.
+- Le bouton **Nouvelle production** permet de choisir la recette dans un menu déroulant, puis l'heure de départ : maintenant, ou pain prêt à une heure donnée. Le planning des étapes s'affiche ensuite.
+- Sur la fiche d'une recette, **Faire cette recette** ouvre Nouvelle production avec la recette déjà choisie.
+- **Annuler la production** demande une confirmation, puis supprime la production entière : étapes, durées modifiées, mesures et photos. Rien n'est enregistré.

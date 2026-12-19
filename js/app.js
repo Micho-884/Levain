@@ -9,7 +9,8 @@ import { Production } from './views/production.js';
 import { StarterHome, StartersList, StarterEdit, StarterDetail, CurveView, FeedView } from './views/levain.js';
 import { RecipesList, RecipeDetail, FormulaView, RecipeEdit } from './views/recipes.js';
 import { BakePage } from './views/bake.js';
-import { Planning, Fournil, FlourEdit, Realisation, Settings } from './views/other.js';
+import { NewProduction } from './views/newprod.js';
+import { Fournil, FlourEdit, Realisation, Settings } from './views/other.js';
 
 function parse(hash) {
   const [path, query] = (hash || '#/production').replace(/^#/, '').split('?');
@@ -36,14 +37,16 @@ function Route({ route }) {
       if (c === 'formule') return html`<${FormulaView} id=${b} />`;
       if (c === 'modifier') return html`<${RecipeEdit} id=${b} />`;
       return html`<${RecipeDetail} id=${b} />`;
-    case 'planning': return html`<${Planning} />`;
+    case 'planning': return html`<${Production} />`;
     case 'fournee': return html`<${BakePage} id=${b} />`;
     case 'fournil':
       if (b === 'farine') return html`<${FlourEdit} id=${c === 'nouvelle' ? null : c} />`;
       return html`<${Fournil} tab=${b || 'galerie'} />`;
     case 'realisation': return html`<${Realisation} id=${b} />`;
     case 'reglages': return html`<${Settings} />`;
-    default: return html`<${Production} />`;
+    default:
+      if (b === 'nouvelle') return html`<${NewProduction} recipeId=${q.r || null} />`;
+      return html`<${Production} />`;
   }
 }
 

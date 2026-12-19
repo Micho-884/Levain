@@ -8,6 +8,7 @@ import { openSheet } from '../sheets.js';
 import { ReporterSheet, DurationSheet, MeasureSheet, endFlow } from './bake.js';
 import { keepAwake, isAwake, wakeLockSupported, unlockAudio } from '../services.js';
 import { CalendarSheet, calendarStatus } from './calendar.js';
+import { CancelSheet } from './newprod.js';
 
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(Date.now());
@@ -59,14 +60,14 @@ export function Production() {
         <button class=${'pill ' + (st.settings.sound ? 'blue' : 'brown')} style="border:0" onClick=${() => { unlockAudio(); update((x) => { x.settings.sound = !x.settings.sound; }); }}>
           <${Icon} name=${st.settings.sound ? 'sound' : 'mute'} size=${14} />Son des rappels : ${st.settings.sound ? 'activé' : 'coupé'}</button>
       </div>
+      <a class="btn primary" href="#/production/nouvelle" style="margin-top:6px"><${Icon} name="plus" size=${18} />Nouvelle production</a>
     </header>
 
     ${due.length > 0 && html`<${DueBanner} task=${due[0]} more=${due.length - 1} now=${now} />`}
 
     ${b ? html`<${BakeCard} b=${b} now=${now} />` : html`<section class="card empty stack">
-        <h2>Aucune fournée en cours</h2>
-        <p class="small muted">Choisissez une recette, l’heure où vous voulez votre pain, et suivez ici chaque étape.</p>
-        <div class="row" style="justify-content:center"><a class="btn primary" href="#/recettes">Choisir une recette</a></div>
+        <h2>Aucune production en cours</h2>
+        <p class="small muted">Touchez « Nouvelle production » : choisissez une recette, l’heure où vous voulez votre pain, et suivez ici chaque étape.</p>
       </section>`}
 
     ${b && html`<div class="grid4">
@@ -92,11 +93,11 @@ export function Production() {
     </section>
 
     ${planned.length > 0 && html`<section class="stack">
-      <h2>Fournées programmées</h2>
-      ${planned.map((p) => html`<a class="card row" href=${'#/fournee/' + p.id} style="text-decoration:none;color:inherit">
-        <div class="grow"><p class="semi">${p.recipeName}</p>
-          <p class="xs muted">Début ${E.fmt.dayTime(p.steps[0].start).toLowerCase()} · prêt ${E.fmt.dayTime(p.steps[p.steps.length - 1].end).toLowerCase()}</p></div>
-        <${Icon} name="chev" size=${16} /></a>`)}
+      <h2>Productions programmées</h2>
+      ${planned.map((p) => html`<div class="card row" style="gap:8px">
+        <a class="grow" href=${'#/fournee/' + p.id} style="text-decoration:none;color:inherit"><p class="semi">${p.recipeName}</p>
+          <p class="xs muted">Début ${E.fmt.dayTime(p.steps[0].start).toLowerCase()} · prêt ${E.fmt.dayTime(p.steps[p.steps.length - 1].end).toLowerCase()}</p></a>
+        <button class="iconbtn" aria-label=${'Annuler la production ' + p.recipeName} onClick=${() => openSheet(CancelSheet, { bakeId: p.id })}><${Icon} name="trash" size=${18} /></button></div>`)}
     </section>`}
   </main>`;
 }
@@ -146,6 +147,7 @@ function BakeCard({ b, now }) {
       <button class="btn bright grow" onClick=${() => { unlockAudio(); if (completeStep(b.id)) endFlow(b.id); }}>Étape terminée</button>
       <button class="btn on-dark" onClick=${() => openSheet(DurationSheet, { bakeId: b.id })}>Modifier la durée</button>
     </div>
+    <button class="btn on-dark" style="background:transparent;border-color:#6B3A2A;color:#F3B9A3" onClick=${() => openSheet(CancelSheet, { bakeId: b.id })}>Annuler la production</button>
   </section>`;
 }
 

@@ -1,4 +1,4 @@
-// Onglets Planning, Mon fournil (galerie, journal, farines, réalisation) et Réglages.
+// Onglets Mon fournil (galerie, journal, farines, réalisation) et Réglages.
 import { html, useState, useEffect } from '../ui.js';
 import * as E from '../engine.js';
 import { S, useApp, update, byId, activeBake, plannedBakes, doneBakes, activeStarters, replaceState, deleteBake, flush } from '../state.js';
@@ -9,29 +9,6 @@ import { ReviewSheet, PhotoButtons } from './bake.js';
 import { PhotoImg } from './photo.js';
 import { allPhotos, putPhoto, estimate } from '../store.js';
 import { blobToDataURL, dataURLToBlob, PHOTO, wakeLockSupported } from '../services.js';
-
-// ───────────── Planning ─────────────
-export function Planning() {
-  const st = useApp();
-  const b = activeBake(st);
-  const planned = plannedBakes(st);
-  const feeds = activeStarters(st).filter((s) => s.nextFeedAt && s.nextFeedAt > Date.now()).sort((a, c) => a.nextFeedAt - c.nextFeedAt);
-  return html`<main class="screen">
-    <h1>Planning</h1>
-    ${b && html`<a class="card dark stack" href="#/production" style="text-decoration:none;gap:8px">
-      <p class="over">En cours · ${b.recipeName}</p><p class="big">${b.steps[b.current].title}</p>
-      <p class="small" style="color:var(--cream-text)">Étape ${b.current + 1}/${b.steps.length} · fin à ${E.fmt.time(b.steps[b.current].end)}</p>
-      <${Progress} count=${b.steps.length} current=${b.current} dark /></a>`}
-    <h2>Fournées programmées</h2>
-    ${!planned.length && html`<p class="small muted">Aucune fournée programmée. Choisissez une recette ci-dessous et l’heure à laquelle vous voulez votre pain.</p>`}
-    ${planned.map((p) => html`<a class="card row" href=${'#/fournee/' + p.id} style="text-decoration:none;color:inherit">
-      <div class="grow"><p class="semi">${p.recipeName}</p><p class="xs muted">Début ${E.fmt.dayTime(p.steps[0].start).toLowerCase()} · prêt ${E.fmt.dayTime(p.steps[p.steps.length - 1].end).toLowerCase()}</p></div>
-      <${Icon} name="chev" size=${16} /></a>`)}
-    ${feeds.length > 0 && html`<h2>Rafraîchis prévus</h2>${feeds.map((s) => html`<a class="card between" href=${'#/levain/' + s.id} style="text-decoration:none;color:inherit"><span class="semi">${s.name}</span><span class="small semi">${E.fmt.relDayTime(s.nextFeedAt)}</span></a>`)}`}
-    <h2>Nouvelle fournée</h2>
-    ${st.recipes.map((r) => html`<${RecipeRow} r=${r} />`)}
-  </main>`;
-}
 
 // ───────────── Mon fournil ─────────────
 export function Fournil({ tab = 'galerie' }) {
@@ -174,6 +151,23 @@ export function Settings() {
   const [usage, setUsage] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notif, setNotif] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
+  const [ver, setVer] = useState('…');
+  useEffect(() => {
+    (async () => {
+      try {
+        const keys = (await caches.keys()).filter((k) => k.startsWith('levain-v'));
+        setVer(keys.length ? keys.sort().pop().replace('levain-v', '') : 'non installée hors ligne');
+      } catch { setVer('inconnue'); }
+    })();
+  }, []);
+  const checkUpdate = async () => {
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (!reg) return toast('Pas de mise à jour possible ici');
+      await reg.update();
+      toast(reg.installing || reg.waiting ? 'Nouvelle version téléchargée : fermez puis rouvrez Levain' : 'Vous avez la dernière version');
+    } catch { toast('Pas de réseau : réessayez plus tard'); }
+  };
   useEffect(() => {
     (async () => {
       const ph = await allPhotos();
@@ -251,5 +245,10 @@ export function Settings() {
         ${notif === 'default' && html`<button class="btn sm" onClick=${askNotif}>Autoriser</button>`}</div>`}
     </section>
     <p class="xs muted">Les durées et coefficients de fermentation sont des valeurs génériques, ajustables dans les recettes ; la courbe apprend de vos mesures.</p>
+    <p class="over muted">À propos</p>
+    <section class="card list" style="padding:4px 16px">
+      <div class="listrow"><span class="grow">Version installée</span><span class="small bold num">${ver}</span></div>
+      <div class="listrow"><button class="btn sm grow" onClick=${checkUpdate}>Rechercher une mise à jour</button></div>
+    </section>
   </main>`;
 }
