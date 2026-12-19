@@ -1,0 +1,421 @@
+// Moteur de calcul : pur (sans interface ni stockage), testé avec Node (tests/engine.test.mjs).
+// Toutes les valeurs génériques sont regroupées ici pour être remplacées par celles
+// de la méthode de l'École internationale de boulangerie.
+
+export const MIN = 60_000;
+export const HOUR = 3_600_000;
+export const DAY = 86_400_000;
+
+// ───────────────────────── Mise en forme (français) ─────────────────────────
+
+const nf = (digits) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+const tf = new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', minute: '2-digit' });
+const df = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+const wf = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' });
+const lf = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const hf = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+export const fmt = {
+  num: (v, d = 1) => nf(d).format(v),
+  grams(g) {
+    const v = Math.round(g);
+    if (v >= 1000) return nf(g >= 10000 ? 1 : 2).format(g / 1000) + ' kg';
+    return v + ' g';
+  },
+  pct: (p, d = 0) => nf(d).format(p) + ' %',
+  ph: (v) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(v),
+  temp: (t) => nf(1).format(t) + ' °C',
+  dur(minutes) {
+    const m = Math.max(0, Math.round(minutes));
+    if (m < 60) return m + ' min';
+    const h = Math.floor(m / 60), r = m % 60;
+    return r === 0 ? h + ' h' : h + ' h ' + String(r).padStart(2, '0');
+  },
+  durH: (hours) => fmt.dur(hours * 60),
+  time: (ms) => tf.format(new Date(ms)).replace(/\s/g, ''),
+  day: (ms) => cap(df.format(new Date(ms))),
+  weekday: (ms) => cap(wf.format(new Date(ms))),
+  long: (ms) => cap(lf.format(new Date(ms))),
+  headDate: (ms) => cap(hf.format(new Date(ms))),
+  dayTime: (ms) => fmt.day(ms) + ' à ' + fmt.time(ms),
+  relDayTime(ms, now = Date.now()) {
+    const d = new Date(ms), n = new Date(now);
+    const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    if (same(d, n)) return "Aujourd'hui, " + fmt.time(ms);
+    const t = new Date(now + DAY);
+    if (same(d, t)) return 'Demain, ' + fmt.time(ms);
+    return fmt.day(ms) + ' · ' + fmt.time(ms);
+  },
+  clock(seconds) {
+    const s = Math.max(0, Math.floor(seconds));
+    if (s >= 3600) return Math.floor(s / 3600) + ':' + String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  },
+  parseDecimal(s) {
+    if (s == null) return null;
+    const t = String(s).trim().replace(',', '.');
+    if (t === '' || !/^-?\d*\.?\d+$/.test(t)) return null;
+    return Number(t);
+  },
+};
+
+// ───────────────────────── Farines et ratios ─────────────────────────
+
+/** speed < 1 : fermentation plus rapide (farines plus complètes, seigle). Valeurs génériques. */
+export const FLOURS = {
+  t45: { label: 'T45', speed: 1.15 },
+  t55: { label: 'T55', speed: 1.12 },
+  t65: { label: 'T65', speed: 1.10 },
+  t80: { label: 'T80', speed: 1.00 },
+  t110: { label: 'T110', speed: 0.92 },
+  t150: { label: 'T150', speed: 0.88 },
+  seigle: { label: 'Seigle', speed: 0.80 },
+  epeautre: { label: 'Épeautre', speed: 0.95 },
+  autre: { label: 'Autre', speed: 1.00 },
+};
+export const flourLabel = (k) => (FLOURS[k] || FLOURS.autre).label;
+
+export function blendLabel(blend) {
+  if (!blend || !blend.length) return '—';
+  if (blend.length === 1) return flourLabel(blend[0].kind);
+  const sorted = [...blend].sort((a, b) => b.share - a.share);
+  return [flourLabel(sorted[0].kind), ...sorted.slice(1).map((s) => Math.round(s.share * 100) + ' % ' + flourLabel(s.kind).toLowerCase())].join(' + ');
+}
+export function blendSpeed(blend) {
+  const t = blend.reduce((a, b) => a + b.share, 0);
+  if (!t) return 1;
+  return blend.reduce((a, b) => a + (FLOURS[b.kind] || FLOURS.autre).speed * b.share, 0) / t;
+}
+export function ryeShare(blend) {
+  const t = blend.reduce((a, b) => a + b.share, 0);
+  if (!t) return 0;
+  return blend.filter((b) => b.kind === 'seigle').reduce((a, b) => a + b.share, 0) / t;
+}
+
+export const RATIOS = {
+  r111: { s: 1, w: 1, f: 1 },
+  r122: { s: 1, w: 2, f: 2 },
+  r155: { s: 1, w: 5, f: 5 },
+  stiff112: { s: 1, w: 1, f: 2 },
+  stiff125: { s: 1, w: 2.5, f: 5 },
+};
+export const ratioLabel = (r) => [r.s, r.w, r.f].map((v) => fmt.num(v, 1)).join(':');
+export const ratioHydration = (r) => (r.f > 0 ? r.w / r.f : 1);
+export const ratioDilution = (r) => (r.s > 0 ? (r.w + r.f) / r.s : 2);
+export const sameRatio = (a, b) => a && b && a.s === b.s && a.w === b.w && a.f === b.f;
+
+// ───────────────────────── Courbe de pousse ─────────────────────────
+
+export const FERMENT = {
+  referenceTemp: 24,
+  degreesPerDoubling: 8,
+  baseTable: [[1, 3], [2, 4], [4, 6], [10, 10], [20, 14]],
+  stiffThreshold: 0.75,
+  stiffSlowdown: 1.3,
+  liquidPeakRise: 2.4,
+  stiffPeakRise: 1.9,
+  ryeRiseFactor: 0.85,
+};
+
+export const defaultInput = () => ({
+  ratio: { ...RATIOS.r122 },
+  blend: [{ kind: 't80', share: 1 }],
+  waterTemp: 28, flourTemp: 20, roomTemp: 24, calibration: 1,
+});
+
+export const mixTemperature = (i) => (i.waterTemp + i.flourTemp + i.roomTemp) / 3;
+export const effectiveTemperature = (i) => (mixTemperature(i) + i.roomTemp) / 2;
+export const temperatureFactor = (c) => Math.pow(2, (FERMENT.referenceTemp - c) / FERMENT.degreesPerDoubling);
+
+export function baseHours(dilution) {
+  const t = FERMENT.baseTable;
+  if (dilution <= t[0][0]) return t[0][1];
+  if (dilution >= t[t.length - 1][0]) return t[t.length - 1][1];
+  for (let k = 1; k < t.length; k++) {
+    if (dilution <= t[k][0]) {
+      const [d0, h0] = t[k - 1], [d1, h1] = t[k];
+      return h0 + ((dilution - d0) / (d1 - d0)) * (h1 - h0);
+    }
+  }
+  return t[t.length - 1][1];
+}
+
+export const isStiff = (i) => ratioHydration(i.ratio) < FERMENT.stiffThreshold;
+
+export function peakHours(i) {
+  const base = baseHours(ratioDilution(i.ratio));
+  const temp = temperatureFactor(effectiveTemperature(i));
+  const stiff = isStiff(i) ? FERMENT.stiffSlowdown : 1;
+  return Math.max(0.5, base * temp * blendSpeed(i.blend) * stiff * (i.calibration ?? 1));
+}
+
+export function peakRise(i) {
+  const raw = isStiff(i) ? FERMENT.stiffPeakRise : FERMENT.liquidPeakRise;
+  return 1 + (raw - 1) * (1 - ryeShare(i.blend) * (1 - FERMENT.ryeRiseFactor));
+}
+
+export function rise(hours, i) {
+  const p = peakHours(i), v = peakRise(i), lag = 0.15 * p;
+  if (hours <= 0) return 1;
+  if (hours < lag) return 1 + (0.03 * hours) / lag;
+  if (hours <= p) {
+    let x = (hours - lag) / (p - lag);
+    x = x * x * (3 - 2 * x);
+    return 1.03 + (v - 1.03) * x;
+  }
+  const d = Math.min(1, (hours - p) / (0.9 * p));
+  return v - (v - 1.4) * d * d;
+}
+
+export function curve(i, maxHours = 14, step = 0.25) {
+  const out = [];
+  for (let t = 0; t <= maxHours + 1e-9; t += step) out.push([t, rise(t, i)]);
+  return out;
+}
+
+/** Médiane des rapports « pic mesuré / pic prévu sans calibration », bornée à [0,5 ; 2]. */
+export function calibrationFrom(samples) {
+  const r = samples.filter(([p, m]) => p > 0 && m > 0).map(([p, m]) => m / p).sort((a, b) => a - b);
+  if (!r.length) return 1;
+  const mid = Math.floor(r.length / 2);
+  const med = r.length % 2 ? r[mid] : (r[mid - 1] + r[mid]) / 2;
+  return Math.min(2, Math.max(0.5, med));
+}
+
+// ───────────────────────── Rafraîchi ─────────────────────────
+
+export function feedingPlan(starterG, ratio, blend) {
+  const unit = ratio.s > 0 ? starterG / ratio.s : starterG;
+  const water = Math.round(unit * ratio.w);
+  const flour = Math.round(unit * ratio.f);
+  const total = blend.reduce((a, b) => a + b.share, 0);
+  const split = [];
+  let assigned = 0;
+  blend.forEach((b, k) => {
+    const g = k === blend.length - 1 ? flour - assigned : Math.round((flour * b.share) / total);
+    assigned += g;
+    split.push({ kind: b.kind, grams: g });
+  });
+  const starter = Math.round(starterG);
+  return { starter, water, flour, split, total: starter + water + flour };
+}
+
+/** Levain de départ pour obtenir `target` g de levain prêt (+ marge), arrondi aux 5 g supérieurs. */
+export function starterNeeded(target, ratio, margin = 0.1) {
+  const parts = ratio.s + ratio.w + ratio.f;
+  if (!parts || !ratio.s) return 0;
+  const s = (target * (1 + margin) * ratio.s) / parts;
+  return Math.ceil(s / 5 - 1e-9) * 5;
+}
+
+// ───────────────────────── Pourcentages du boulanger ─────────────────────────
+
+export const totalPercent = (items) => items.reduce((a, b) => a + (+b.percent || 0), 0);
+export const rolePercent = (items, role) => items.filter((i) => i.role === role).reduce((a, b) => a + (+b.percent || 0), 0);
+
+export function scale(items, totalDough) {
+  const t = totalPercent(items);
+  const base = t > 0 ? totalDough / (t / 100) : 0;
+  return items.map((i) => ({ ...i, grams: (base * (+i.percent || 0)) / 100 }));
+}
+export function trueHydration(items, levainHydration) {
+  const flour = rolePercent(items, 'flour'), water = rolePercent(items, 'water'), lev = rolePercent(items, 'levain');
+  const lf = lev / (1 + levainHydration), lw = lev - lf;
+  return flour + lf > 0 ? ((water + lw) / (flour + lf)) * 100 : 0;
+}
+export function totalFlourGrams(items, totalDough, levainHydration) {
+  const s = scale(items, totalDough);
+  const flour = s.filter((i) => i.role === 'flour').reduce((a, b) => a + b.grams, 0);
+  const lev = s.filter((i) => i.role === 'levain').reduce((a, b) => a + b.grams, 0);
+  return flour + lev / (1 + levainHydration);
+}
+export const levainGrams = (items, totalDough) => scale(items, totalDough).filter((i) => i.role === 'levain').reduce((a, b) => a + b.grams, 0);
+
+// ───────────────────────── Planning et rétro-planning ─────────────────────────
+
+export const ROLES = {
+  takeOut: 'Sortie du frigo', feed: 'Rafraîchi', autolyse: 'Autolyse', mix: 'Pétrissage', bulk: 'Pointage',
+  shape: 'Façonnage', proof: 'Apprêt', preheat: 'Préchauffage', bake: 'Cuisson', cool: 'Refroidissement', other: 'Autre',
+};
+
+export const round5 = (m) => Math.round(m / 5) * 5;
+export const isFlexible = (t) => t.minMinutes != null && t.maxMinutes != null;
+
+export function inQuiet(ms, quiet) {
+  if (!quiet || quiet.start === quiet.end) return false;
+  const d = new Date(ms);
+  const m = d.getHours() * 60 + d.getMinutes();
+  return quiet.start < quiet.end ? m >= quiet.start && m < quiet.end : m >= quiet.start || m < quiet.end;
+}
+
+/** Durées effectives (min) selon la cuisine et le levain choisi. */
+export function durations(templates, ctx = {}) {
+  const f = temperatureFactor(ctx.kitchenTemp ?? 22);
+  return templates.map((t) => {
+    if (t.role === 'feed' && ctx.feedHours) return Math.max(5, round5(ctx.feedHours * 60));
+    if (t.temperatureSensitive) return Math.max(5, round5(t.minutes * f));
+    return t.minutes;
+  });
+}
+
+export function candidates(t, base) {
+  if (!isFlexible(t) || t.minMinutes > t.maxMinutes) return [base];
+  const c = Math.min(t.maxMinutes, Math.max(t.minMinutes, base));
+  const list = [c];
+  for (let k = 1; c - 15 * k >= t.minMinutes || c + 15 * k <= t.maxMinutes; k++) {
+    if (c - 15 * k >= t.minMinutes) list.push(c - 15 * k);
+    if (c + 15 * k <= t.maxMinutes) list.push(c + 15 * k);
+  }
+  return list;
+}
+
+let seq = 0;
+export const uid = (p = 'id') => p + '_' + Date.now().toString(36) + '_' + (seq++).toString(36) + Math.random().toString(36).slice(2, 6);
+
+export function build(templates, durs, startMs) {
+  let t = startMs;
+  return templates.map((tpl, i) => {
+    const s = t;
+    t += durs[i] * MIN;
+    return {
+      id: uid('st'), tplId: tpl.id, title: tpl.title, detail: tpl.detail || '', role: tpl.role || 'other',
+      start: s, end: t, active: tpl.isActive !== false, notify: tpl.notify !== false, measurePH: !!tpl.measurePH,
+      folds: tpl.folds || 0, foldInterval: tpl.foldInterval || 30,
+      minMinutes: tpl.minMinutes ?? null, maxMinutes: tpl.maxMinutes ?? null,
+      temperatureSensitive: !!tpl.temperatureSensitive,
+      origMinutes: durs[i], completedAt: null, adjusted: false, quiet: false,
+    };
+  });
+}
+
+export const stepMinutes = (s) => Math.round((s.end - s.start) / MIN);
+
+export function foldTimes(step, offsets = {}) {
+  const out = [];
+  for (let k = 0; k < (step.folds || 0); k++) out.push(step.start + k * step.foldInterval * MIN + (offsets[k] || 0) * MIN);
+  return out;
+}
+
+export function conflicts(steps, quiet) {
+  if (!quiet) return [];
+  return steps.map((s, i) => (s.active && (inQuiet(s.start, quiet) || foldTimes(s).some((t) => inQuiet(t, quiet))) ? i : -1)).filter((i) => i >= 0);
+}
+
+function solve(templates, ctx, layout) {
+  const base = durations(templates, ctx);
+  let best = layout(base);
+  let bestC = conflicts(best, ctx.quiet);
+  let adjusted = false;
+  const flex = templates.findIndex(isFlexible);
+  if (ctx.quiet && bestC.length && flex >= 0) {
+    for (const c of candidates(templates[flex], base[flex])) {
+      if (c === base[flex]) continue;
+      const d = [...base];
+      d[flex] = c;
+      const steps = layout(d);
+      const cc = conflicts(steps, ctx.quiet);
+      if (cc.length < bestC.length) {
+        best = steps; bestC = cc; adjusted = true;
+        if (!cc.length) break;
+      }
+    }
+    if (adjusted) best[flex].adjusted = true;
+  }
+  bestC.forEach((i) => { best[i].quiet = true; });
+  return { steps: best, conflicts: bestC, adjusted, start: best[0]?.start, end: best[best.length - 1]?.end };
+}
+
+/** Rétro-planning : le pain doit sortir du four à `readyMs`. */
+export function planBackward(templates, readyMs, ctx = {}) {
+  return solve(templates, ctx, (d) => build(templates, d, readyMs - d.reduce((a, b) => a + b, 0) * MIN));
+}
+export function planForward(templates, startMs, ctx = {}) {
+  return solve(templates, ctx, (d) => build(templates, d, startMs));
+}
+
+// ───────────────────────── Ajustements en cours de fournée ─────────────────────────
+
+/**
+ * Allonge (ou raccourcit) l'étape i de `minutes`.
+ *  - 'keep' : la suite est décalée, puis l'étape flexible suivante (apprêt) compense pour garder l'heure du pain ;
+ *  - 'all'  : toute la suite est décalée (pain prêt plus tard / plus tôt) ;
+ *  - 'only' : seule l'étape suivante commence plus tard, la suite ne bouge pas.
+ */
+export function extendStep(steps, i, minutes, mode = 'keep') {
+  if (!steps[i] || !minutes) return steps.map((s) => ({ ...s }));
+  const out = steps.map((s) => ({ ...s }));
+  const d = minutes * MIN;
+  out[i].end += d;
+  if (out[i].end - out[i].start < 5 * MIN) out[i].end = out[i].start + 5 * MIN;
+  const delta = out[i].end - steps[i].end;
+  if (mode === 'only') {
+    if (out[i + 1]) {
+      out[i + 1].start += delta;
+      if (out[i + 1].end - out[i + 1].start < 5 * MIN) out[i + 1].end = out[i + 1].start + 5 * MIN;
+    }
+    return out;
+  }
+  for (let j = i + 1; j < out.length; j++) { out[j].start += delta; out[j].end += delta; }
+  if (mode === 'keep') {
+    const f = out.findIndex((s, j) => j > i && s.minMinutes != null);
+    if (f >= 0) {
+      const cur = stepMinutes(out[f]);
+      // pour un retard on raccourcit l'apprêt (sans passer sous son minimum), pour une avance on l'allonge
+      const want = delta / MIN;
+      const room = want > 0 ? Math.min(want, Math.max(0, cur - out[f].minMinutes)) : Math.max(want, -Math.max(0, out[f].maxMinutes - cur));
+      if (room) {
+        out[f].end -= room * MIN;
+        for (let j = f + 1; j < out.length; j++) { out[j].start -= room * MIN; out[j].end -= room * MIN; }
+      }
+    }
+  }
+  return out;
+}
+
+/** Retarde le démarrage d'une fournée programmée (mêmes modes que extendStep). */
+export function delayStart(steps, minutes, mode = 'keep') {
+  const out = steps.map((s) => ({ ...s }));
+  if (!minutes || !out.length) return out;
+  if (mode === 'only') {
+    out[0].start = Math.min(out[0].start + minutes * MIN, out[0].end - 5 * MIN);
+    return out;
+  }
+  out.forEach((s) => { s.start += minutes * MIN; s.end += minutes * MIN; });
+  if (mode === 'keep') {
+    const f = out.findIndex((s) => s.minMinutes != null);
+    if (f >= 0) {
+      const room = Math.min(minutes, Math.max(0, stepMinutes(out[f]) - out[f].minMinutes));
+      out[f].end -= room * MIN;
+      for (let j = f + 1; j < out.length; j++) { out[j].start -= room * MIN; out[j].end -= room * MIN; }
+    }
+  }
+  return out;
+}
+
+/** Étapes dont la durée finale diffère de la durée prévue au départ (seuil en minutes). */
+export function changedSteps(steps, threshold = 10) {
+  return steps
+    .map((s, i) => ({ i, title: s.title, before: s.origMinutes, after: stepMinutes(s) }))
+    .filter((c) => c.before != null && Math.abs(c.after - c.before) >= threshold);
+}
+
+/** Nouvelle recette : étapes cochées, avec les durées réellement utilisées (ramenées à 24 °C si besoin). */
+export function recipeFromBake(recipe, bake, keep) {
+  const f = temperatureFactor(bake.kitchenTemp ?? 22);
+  const steps = [];
+  bake.steps.forEach((s, i) => {
+    if (!keep.includes(i)) return;
+    const tpl = recipe.steps.find((t) => t.id === s.tplId) || {};
+    const used = stepMinutes(s);
+    const minutes = s.temperatureSensitive && s.role !== 'feed' ? Math.max(5, round5(used / f)) : round5(used);
+    const t = { ...tpl, id: uid('tpl'), title: s.title, detail: s.detail, role: s.role, minutes };
+    if (isFlexible(tpl)) {
+      t.minMinutes = Math.min(tpl.minMinutes, minutes);
+      t.maxMinutes = Math.max(tpl.maxMinutes, minutes);
+    }
+    steps.push(t);
+  });
+  return { ...recipe, id: uid('rec'), steps, builtIn: false, createdAt: Date.now() };
+}

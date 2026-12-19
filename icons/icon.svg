@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+  <!-- Icône « Mie alvéolée » : fond plein, sans coins arrondis (iOS applique le masque) -->
+  <rect width="100" height="100" fill="#E07B3C"/>
+  <!-- croûte -->
+  <path d="M21 82 V50 a29 27 0 0 1 58 0 V82 z" fill="#7A3E16"/>
+  <!-- mie -->
+  <path d="M25.5 79.5 V51 a24.5 22.5 0 0 1 49 0 V79.5 z" fill="#F3D9B1"/>
+  <!-- alvéoles -->
+  <g fill="#D9AE73">
+    <ellipse cx="40" cy="48" rx="6" ry="4.5"/>
+    <ellipse cx="58" cy="44" rx="4" ry="3"/>
+    <ellipse cx="53" cy="60" rx="5" ry="3.6"/>
+    <circle cx="36" cy="64" r="3"/>
+    <ellipse cx="63" cy="66" rx="5.5" ry="4"/>
+    <circle cx="47" cy="36" r="2.4"/>
+    <circle cx="44" cy="72" r="2"/>
+    <circle cx="66" cy="54" r="1.8"/>
+    <circle cx="31" cy="54" r="1.6"/>
+  </g>
+</svg>
