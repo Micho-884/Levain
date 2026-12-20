@@ -106,3 +106,17 @@ Allez dans Réglages › **Méthode et fermentation**. Chaque valeur de cette pa
 | Repères de pH | Conseils en orange quand une mesure sort de la plage |
 
 Dans l'éditeur de recette, chaque étape peut être marquée « varie avec la température de la cuisine » ou « au frigo ». La méthode se partage ou s'importe sous forme de fichier.
+
+## Nouveautés v1.5
+
+- Recettes :
+  - **Cuisson** : paliers de température et de durée. L'étape de cuisson et le préchauffage du planning les reprennent.
+  - **Températures** : température de base et température de la pâte propres à la recette ; par défaut, celles de la Méthode.
+  - **Planification Direct / J+1** : en Direct, l'apprêt se fait à température ambiante, sans frigo ; en J+1, il se fait au frigo pendant la nuit.
+- Enregistrer une recette modifiée propose deux choix : modifier la recette de base, ou en créer une nouvelle.
+- Nouvelle production :
+  - choix Direct / J+1 pour la production en cours ;
+  - bouton « Commencer la production » ;
+  - bouton « Modifier la recette ou le planning ».
+- Mon fournil : une réalisation d'exemple par recette est ajoutée une seule fois. Elle est marquée « (exemple) » dans ses notes et peut être supprimée.
+- Ingrédients : le menu Type est plus grand, et le total en % de la pâte a été retiré.

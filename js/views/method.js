@@ -38,7 +38,7 @@ export function MethodView() {
   };
   const r = st.recipes.find((x) => x.id === rid) || st.recipes[0];
   // durée totale réelle, calculée par le même moteur que le planning (levain choisi compris)
-  const total = (t) => E.durations(r.steps, planContext(st, t)).reduce((a, b) => a + b, 0);
+  const total = (t) => E.durations(E.recipeSteps(r), planContext(st, t)).reduce((a, b) => a + b, 0);
   const temps = [18, 20, 22, 24, 26, 28];
   const max = Math.max(...temps.map(total));
   const kitchen = st.settings.kitchenTemp;

@@ -2,13 +2,13 @@
 // Et la confirmation « Annuler la production ».
 import { html, useState } from '../ui.js';
 import * as E from '../engine.js';
-import { S, useApp, byId, planContext, createBake, activeBake, deleteBake } from '../state.js';
+import { S, useApp, update, byId, planContext, createBake, activeBake, deleteBake } from '../state.js';
 import { Sheet, Chips, Switch, Segment, Timeline, Back, Icon, Loaf, palette, go, toast } from '../components.js';
 import { openSheet } from '../sheets.js';
 import { CalendarSheet } from './calendar.js';
 
 const hm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
-const totalMin = (r) => r.steps.reduce((a, s) => a + s.minutes, 0);
+const totalMin = (r, m) => E.recipeSteps(r, m).reduce((a, s) => a + s.minutes, 0);
 
 export function NewProduction({ recipeId }) {
   const st = useApp();
@@ -18,15 +18,18 @@ export function NewProduction({ recipeId }) {
   const [target, setTarget] = useState(def());
   const [kitchen, setKitchen] = useState(st.settings.kitchenTemp);
   const [night, setNight] = useState(st.settings.avoidNight);
+  const [modeSel, setMode] = useState(null); // null = mode de la recette
   const r = rid && byId(st.recipes, rid);
+  const mode = modeSel || r?.schedule || 'direct';
   const busy = !!activeBake(st);
 
   let plan = null, late = false, alt = null;
   if (r) {
     const ctx = { ...planContext(st, kitchen), quiet: night ? { start: st.settings.quietStart, end: st.settings.quietEnd } : null };
-    plan = when === 'now' ? E.planForward(r.steps, Date.now(), ctx) : E.planBackward(r.steps, target, ctx);
+    const steps = E.recipeSteps(r, mode);
+    plan = when === 'now' ? E.planForward(steps, Date.now(), ctx) : E.planBackward(steps, target, ctx);
     late = when === 'target' && plan.start < Date.now() - E.MIN;
-    if (when === 'target' && night && (late || plan.conflicts.length)) alt = E.nearestQuietReady(r.steps, target, ctx);
+    if (when === 'target' && night && (late || plan.conflicts.length)) alt = E.nearestQuietReady(E.recipeSteps(r, mode), target, ctx);
   }
   const days = [0, 1, 2, 3].map((k) => { const d = new Date(); d.setDate(d.getDate() + k); d.setHours(0, 0, 0, 0); return d.getTime(); });
   const td = new Date(target);
@@ -37,6 +40,7 @@ export function NewProduction({ recipeId }) {
 
   const launch = () => {
     const b = createBake(r, plan, kitchen);
+    update((x) => { const y = byId(x.bakes, b.id); if (y) y.schedule = mode; });
     const nb = byId(S.state.bakes, b.id);
     toast(nb.status === 'active' ? 'Production lancée' : 'Production programmée');
     go('#/production');
@@ -56,12 +60,15 @@ export function NewProduction({ recipeId }) {
           <option value="" selected=${!rid}>Choisir une recette…</option>
           ${st.recipes.map((x) => html`<option value=${x.id} selected=${x.id === rid}>${x.name}</option>`)}
         </select>
-        ${r && html`<p class="xs muted" style="padding-left:4px">${r.pieces} × ${E.fmt.grams(r.pieceWeight)} · ${E.fmt.pct(E.rolePercent(r.ingredients, 'water'))} d’eau · ${E.fmt.dur(totalMin(r))}</p>`}
+        ${r && html`<p class="xs muted" style="padding-left:4px">${r.pieces} × ${E.fmt.grams(r.pieceWeight)} · ${E.fmt.pct(E.rolePercent(r.ingredients, 'water'))} d’eau · ${E.fmt.dur(totalMin(r, mode))}</p>`}
       </div>
     </section>
 
     ${r && html`
-      <p class="over muted">2 · Quand ?</p>
+      <p class="over muted">2 · Planification</p>
+      <${Segment} options=${[['direct', 'Direct'], ['j1', 'J+1']]} value=${mode} onChange=${setMode} />
+      <p class="xs muted" style="margin-top:-4px">${mode === 'j1' ? 'Apprêt au frigo pendant la nuit, cuisson le lendemain.' : 'Tout le même jour : apprêt à température ambiante, pas de frigo.'}${r.schedule === mode ? ' Mode habituel de la recette.' : ''}</p>
+      <p class="over muted">3 · Quand ?</p>
       <${Segment} options=${[['now', 'Commencer maintenant'], ['target', 'Pain prêt à une heure']]} value=${when} onChange=${setWhen} />
       ${when === 'target' && html`<section class="card stack" style="gap:8px">
         <p class="small semi muted">Je veux du pain cuit le</p>
@@ -72,7 +79,7 @@ export function NewProduction({ recipeId }) {
       <div class="between"><span class="small">Cuisine <${Chips} compact options=${[20, 22, 24]} value=${kitchen} onChange=${setKitchen} label=${(v) => v + '°'} /></span>
         <span class="row small">Pas la nuit <${Switch} on=${night} onChange=${setNight} label="Éviter les étapes la nuit" /></span></div>
 
-      <p class="over muted">3 · Planning des étapes</p>
+      <p class="over muted">4 · Planning des étapes</p>
       <section class=${'card ' + (late ? 'warn' : 'dark')} style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div><p class="over" style=${late ? 'color:var(--warn)' : ''}>${late ? 'Trop tard' : 'Début'}</p><p class="bold" style="font-size:18px;margin-top:2px">${startsNow ? 'Maintenant' : E.fmt.dayTime(plan.start)}</p></div>
         <div><p class="over" style=${late ? 'color:var(--warn)' : ''}>Pain prêt</p><p class="bold" style="font-size:18px;margin-top:2px">${E.fmt.dayTime(plan.end)}</p></div>
@@ -88,7 +95,10 @@ export function NewProduction({ recipeId }) {
       </section>`}
       <div class="card"><${Timeline} steps=${plan.steps} compact kitchen=${kitchen} /></div>
       ${busy && startsNow && html`<p class="xs muted">Une production est déjà en cours : celle-ci sera programmée et démarrera à la fin de l’autre.</p>`}
-      <button class="btn primary" disabled=${late} onClick=${launch}>${startsNow && !busy ? 'Lancer la production' : 'Programmer la production'}</button>`}
+      ${when === 'now' && !startsNow && !late && html`<p class="xs muted" style="text-align:center">La production démarrera ${E.fmt.dayTime(plan.start).toLowerCase()} : un rappel vous préviendra.</p>`}
+      <button class="btn primary" disabled=${late} onClick=${launch}>${when === 'now' ? 'Commencer la production' : 'Programmer la production'}</button>
+      <a class="btn" href=${`#/recettes/${r.id}/modifier?back=prod`}><${Icon} name="pencil" size=${18} />Modifier la recette ou le planning</a>
+      <p class="xs muted" style="text-align:center;margin-top:-4px">Ingrédients, cuisson, températures, mode Direct / J+1, durées des étapes</p>`}
     ${!r && html`<p class="small muted">Choisissez une recette pour voir le planning de ses étapes.</p>`}
   </main>`;
 }

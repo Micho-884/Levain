@@ -51,9 +51,24 @@ export function useApp() {
 // Les apprêts « au frigo » des recettes enregistrées avant la v1.4 suivent la température du frigo.
 const isFridgeStep = (t) => t.cold ?? (t.role === 'proof' && /frigo/i.test(t.title || ''));
 
+const DEFAULT_BAKE = {
+  'Pain de campagne': [{ temp: 250, minutes: 20, note: 'Couvert' }, { temp: 230, minutes: 25, note: 'Découvert' }],
+  'Tourte de seigle': [{ temp: 250, minutes: 10, note: '' }, { temp: 210, minutes: 50, note: '' }],
+  'Complet aux graines': [{ temp: 230, minutes: 50, note: 'En moule' }],
+  'Baguettes au levain': [{ temp: 250, minutes: 22, note: 'Avec buée' }],
+  'Fougasse aux olives': [{ temp: 240, minutes: 22, note: '' }],
+};
+
 function normalize(s) {
   const st = s || {};
-  (st.recipes || []).forEach((r) => r.steps.forEach((t) => { if (t.cold === undefined) t.cold = isFridgeStep(t); }));
+  (st.recipes || []).forEach((r) => {
+    r.steps.forEach((t) => { if (t.cold === undefined) t.cold = isFridgeStep(t); });
+    if (!r.bakeSteps) r.bakeSteps = DEFAULT_BAKE[r.name] || [{ temp: 230, minutes: r.steps.find((t) => t.role === 'bake')?.minutes || 40, note: '' }];
+    if (r.baseTemp === undefined) r.baseTemp = null;   // null = valeur de Réglages › Méthode
+    if (r.doughTemp === undefined) r.doughTemp = null;
+    if (!r.proof) r.proof = E.proofSettings(r);
+    if (!r.schedule) r.schedule = E.defaultSchedule(r);
+  });
   const settings = { ...DEFAULT_SETTINGS, ...(st.settings || {}) };
   settings.method = E.normalizeMethod(settings.method);
   E.applyMethod(settings.method);
@@ -77,6 +92,11 @@ export async function init() {
     await saveState(s);
   }
   S.state = normalize(s);
+  if (!S.state.settings.sampleBakes) {
+    addSampleBakes(S.state);
+    S.state.settings.sampleBakes = true;
+    await saveState(S.state);
+  }
   persist();
   return S.state;
 }
@@ -300,4 +320,36 @@ export function setMethod(patch) {
 }
 export function resetMethod() {
   update((x) => { x.settings.method = E.normalizeMethod({}); E.applyMethod(x.settings.method); });
+}
+
+// ───────────── Réalisations d'exemple (une par recette, ajoutées une seule fois) ─────────────
+const SAMPLE_NOTES = [
+  ['Belle grigne, mie régulière. Croûte bien caramélisée.', 'Essayer 2 % d’eau en plus.', ['Belle grigne', 'Croûte croustillante'], 5],
+  ['Bonne pousse au frigo, alvéolage ouvert.', 'Façonner un peu plus serré.', ['Mie alvéolée', 'Bien levé'], 4],
+  ['Mie un peu serrée, levain utilisé un peu tôt.', 'Attendre le pic du levain.', ['Mie serrée'], 3],
+  ['Très bon goût, légère acidité.', 'Cuire 3 min de plus pour une croûte plus foncée.', ['Bien levé', 'Croûte croustillante'], 4],
+  ['Joli développement au four.', '', ['Belle grigne', 'Mie alvéolée'], 5],
+];
+
+export function addSampleBakes(st, now = Date.now()) {
+  const s = st.starters.find((x) => !x.archived);
+  st.recipes.forEach((r, k) => {
+    // fournées terminées réparties sur les dernières semaines, pain sorti du four en fin de matinée
+    const ready = new Date(now - (4 + k * 6) * E.DAY); ready.setHours(11, 15 - k * 5, 0, 0);
+    const ctx = { kitchenTemp: 22 - (k % 3) * 0.5, feedHours: null };
+    const plan = E.planBackward(E.recipeSteps(r), ready.getTime(), ctx);
+    const [notes, nextTime, tags, rating] = SAMPLE_NOTES[k % SAMPLE_NOTES.length];
+    st.bakes.push({
+      id: E.uid('bake'), recipeId: r.id, recipeName: r.name, status: 'done', createdAt: plan.start - E.HOUR,
+      steps: plan.steps.map((x) => ({ ...x, completedAt: x.end })), current: plan.steps.length - 1,
+      foldsDone: 0, foldOffsets: {}, schedule: r.schedule,
+      kitchenTemp: ctx.kitchenTemp, doughTemp: 24 + ((k % 3) - 1) * 0.5,
+      phStarter: 4 - (k % 3) * 0.1, phEndBulk: 5 - (k % 2) * 0.1, phBread: 4.3 + (k % 3) * 0.1,
+      rating, tags, notes: notes + ' (exemple)', nextTime, log: [], photoIds: [],
+      totalDough: r.pieces * r.pieceWeight,
+      hydration: E.rolePercent(r.ingredients, 'water'), levainPct: E.rolePercent(r.ingredients, 'levain'),
+      flourLabel: r.ingredients.filter((i) => i.role === 'flour').map((i) => i.name).join(' + '),
+      flourId: null, starterName: s?.name || '', finishedAt: plan.end, changesHandled: true, sample: true,
+    });
+  });
 }

@@ -573,3 +573,45 @@ export function setPercent(items, k, value) {
   const g = scale(out, total);
   return out.map((i, j) => ({ ...i, grams: Math.round(g[j].grams) }));
 }
+
+// ───────────────────────── Planification d'une recette : Direct ou J+1 ─────────────────────────
+// Direct : tout le même jour, apprêt à température ambiante. J+1 : apprêt au frigo, cuisson le lendemain.
+export const PROOF_DEFAULTS = {
+  direct: { minutes: 120, minMinutes: 90, maxMinutes: 180, detail: 'À couvert, à température ambiante' },
+  j1: { minutes: 720, minMinutes: 480, maxMinutes: 960, detail: 'Sous un torchon' },
+};
+export const proofIndex = (steps) => { for (let i = steps.length - 1; i >= 0; i--) if (steps[i].role === 'proof') return i; return -1; };
+export const defaultSchedule = (r) => { const k = proofIndex(r.steps); return k >= 0 && r.steps[k].cold ? 'j1' : 'direct'; };
+
+/** Durées d'apprêt des deux modes, déduites de l'étape d'apprêt existante. */
+export function proofSettings(r) {
+  const k = proofIndex(r.steps);
+  const cur = k >= 0 ? { minutes: r.steps[k].minutes, minMinutes: r.steps[k].minMinutes ?? Math.round(r.steps[k].minutes * 0.75), maxMinutes: r.steps[k].maxMinutes ?? Math.round(r.steps[k].minutes * 1.5), detail: r.steps[k].detail } : null;
+  const mode = defaultSchedule(r);
+  return { direct: mode === 'direct' && cur ? cur : { ...PROOF_DEFAULTS.direct }, j1: mode === 'j1' && cur ? cur : { ...PROOF_DEFAULTS.j1 } };
+}
+
+const bakeText = (phases) => phases.map((p, i) => `${i ? 'puis ' : ''}${p.minutes} min à ${p.temp} °C${p.note ? ' (' + p.note.toLowerCase() + ')' : ''}`).join(', ');
+
+/** Étapes à planifier pour une recette, selon le mode (apprêt) et les paliers de cuisson. */
+export function recipeSteps(r, mode = r.schedule || defaultSchedule(r)) {
+  const out = r.steps.map((s) => ({ ...s }));
+  const k = proofIndex(out);
+  if (k >= 0) {
+    const p = (r.proof && r.proof[mode]) || PROOF_DEFAULTS[mode];
+    Object.assign(out[k], {
+      minutes: p.minutes, minMinutes: p.minMinutes, maxMinutes: p.maxMinutes, detail: p.detail ?? out[k].detail,
+      isActive: false, notify: false,
+      ...(mode === 'j1' ? { title: `Apprêt au frigo · ${fmt.num(METHOD.fridgeTemp)} °C`, cold: true, temperatureSensitive: false }
+        : { title: 'Apprêt à température ambiante', cold: false, temperatureSensitive: true }),
+    });
+  }
+  const phases = (r.bakeSteps || []).filter((p) => +p.minutes > 0);
+  if (phases.length) {
+    const b = out.findIndex((s) => s.role === 'bake');
+    if (b >= 0) Object.assign(out[b], { minutes: phases.reduce((a, p) => a + +p.minutes, 0), detail: bakeText(phases) });
+    const h = out.findIndex((s) => s.role === 'preheat');
+    if (h >= 0) out[h].detail = /^\d+\s?°C/.test(out[h].detail || '') ? out[h].detail.replace(/^\d+\s?°C/, `${phases[0].temp} °C`) : `${phases[0].temp} °C${out[h].detail ? ', ' + out[h].detail : ''}`;
+  }
+  return out;
+}

@@ -36,7 +36,7 @@ function Route({ route }) {
       if (!b) return html`<${RecipesList} />`;
       if (b === 'nouvelle') return html`<${RecipeEdit} />`;
       if (c === 'formule') return html`<${FormulaView} id=${b} />`;
-      if (c === 'modifier') return html`<${RecipeEdit} id=${b} />`;
+      if (c === 'modifier') return html`<${RecipeEdit} id=${b} back=${q.back || null} />`;
       return html`<${RecipeDetail} id=${b} />`;
     case 'planning': return html`<${Production} />`;
     case 'fournee': return html`<${BakePage} id=${b} />`;

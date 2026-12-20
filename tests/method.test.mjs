@@ -79,3 +79,25 @@ test('planning complet sensible à la méthode', () => {
   assert.notEqual(a.end, b.end);
   reset();
 });
+
+test('planification Direct / J+1 et paliers de cuisson', () => {
+  reset();
+  const rec = { ...seedRecipes()[0] };
+  rec.proof = E.proofSettings(rec);
+  rec.bakeSteps = [{ temp: 250, minutes: 20, note: 'Couvert' }, { temp: 230, minutes: 25, note: '' }, { temp: 200, minutes: 10, note: '' }];
+  const j1 = E.recipeSteps(rec, 'j1'), di = E.recipeSteps(rec, 'direct');
+  const k = E.proofIndex(rec.steps);
+  assert.ok(j1[k].cold && !j1[k].temperatureSensitive && /frigo/.test(j1[k].title));
+  assert.ok(!di[k].cold && di[k].temperatureSensitive && !/frigo/.test(di[k].title));
+  assert.ok(di[k].minutes < j1[k].minutes);
+  const tj = E.planForward(j1, 0, { kitchenTemp: 22 }), td = E.planForward(di, 0, { kitchenTemp: 22 });
+  assert.ok(td.end < tj.end);
+  const bake = j1.find((s) => s.role === 'bake'), pre = j1.find((s) => s.role === 'preheat');
+  assert.equal(bake.minutes, 55);
+  assert.match(bake.detail, /20 min à 250 °C \(couvert\), puis 25 min à 230 °C/);
+  assert.match(pre.detail, /^250 °C/);
+  // une recette « directe » peut passer en J+1
+  const t = { ...seedRecipes()[1] }; t.proof = E.proofSettings(t);
+  assert.equal(E.defaultSchedule(t), 'direct');
+  assert.ok(E.recipeSteps(t, 'j1')[E.proofIndex(t.steps)].cold);
+});
