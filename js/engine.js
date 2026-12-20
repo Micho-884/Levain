@@ -340,7 +340,7 @@ export function build(templates, durs, startMs) {
       start: s, end: t, active: tpl.isActive !== false, notify: tpl.notify !== false, measurePH: !!tpl.measurePH,
       folds: tpl.folds || 0, foldInterval: tpl.foldInterval || 30,
       minMinutes: tpl.minMinutes ?? null, maxMinutes: tpl.maxMinutes ?? null,
-      temperatureSensitive: !!tpl.temperatureSensitive,
+      temperatureSensitive: !!tpl.temperatureSensitive, cold: !!tpl.cold,
       origMinutes: durs[i], completedAt: null, adjusted: false, quiet: false,
     };
   });

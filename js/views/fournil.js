@@ -15,8 +15,11 @@ function Dots({ n, i, light = true }) {
   return html`<div class="row" style="gap:4px" aria-hidden="true">${Array.from({ length: n }, (_, k) => html`<span style=${`width:${k === i ? 12 : 5}px;height:5px;border-radius:3px;background:${light ? (k === i ? '#fff' : 'rgba(255,255,255,.5)') : (k === i ? 'var(--accent)' : '#D9CDBD')}`}></span>`)}</div>`;
 }
 
-/** Bandeau de photos à faire défiler (glisser au doigt, ou flèches). Sans photo : l'illustration du pain. */
-export function PhotoCarousel({ ids = [], name, height, kind = 'thumb', radius = 0, arrows = false, onIndex, goTo }) {
+/**
+ * Bandeau de photos à faire défiler (glisser au doigt, ou flèches). Sans photo : l'illustration du pain.
+ * onExpand(i) ajoute le bouton « plein écran » ; expandAt place ce bouton (tl, tr ou br).
+ */
+export function PhotoCarousel({ ids = [], name, height, kind = 'thumb', radius = 0, arrows = false, onIndex, goTo, onExpand, expandAt = 'br', tapToExpand = false }) {
   const ref = useRef(null);
   const [i, setI] = useState(0);
   const p = palette(name);
@@ -29,22 +32,27 @@ export function PhotoCarousel({ ids = [], name, height, kind = 'thumb', radius =
     if (k !== i) { setI(k); onIndex?.(k); }
   };
   const step = (d) => ref.current?.scrollTo({ left: Math.max(0, Math.min(ids.length - 1, i + d)) * ref.current.clientWidth, behavior: 'smooth' });
+  const pos = { tl: 'top:8px;left:8px', tr: 'top:8px;right:8px', br: 'bottom:10px;right:10px' }[expandAt];
+  const counterRight = onExpand && expandAt === 'tr' ? 54 : 8;
   return html`<div style="position:relative">
-    <div ref=${ref} class="carousel" style=${`height:${height}px;border-radius:${radius}px`} onScroll=${onScroll}>
+    <div ref=${ref} class="carousel" style=${`height:${height}px;border-radius:${radius}px${tapToExpand ? ';cursor:zoom-in' : ''}`} onScroll=${onScroll} onClick=${tapToExpand && onExpand ? () => onExpand(i) : null}>
       ${ids.map((id) => html`<${PhotoImg} id=${id} kind=${kind} style=${`height:${height}px`} cls="carousel-img" />`)}
     </div>
     ${arrows && ids.length > 1 && html`
       ${i > 0 && html`<button class="carousel-arrow" style="left:10px" aria-label="Photo précédente" onClick=${(e) => { e.preventDefault(); step(-1); }}><${Icon} name="left" size=${18} /></button>`}
       ${i < ids.length - 1 && html`<button class="carousel-arrow" style="right:10px" aria-label="Photo suivante" onClick=${(e) => { e.preventDefault(); step(1); }}><${Icon} name="chev" size=${18} /></button>`}`}
-    ${ids.length > 1 && html`<span class="pill" style="position:absolute;top:8px;right:8px;background:rgba(30,20,12,.62);color:#fff;border:0;pointer-events:none"><${Icon} name="image" size=${13} />${arrows ? `${i + 1} / ${ids.length}` : ids.length}</span>`}
+    ${ids.length > 1 && html`<span class="pill" style=${`position:absolute;top:8px;right:${counterRight}px;background:rgba(30,20,12,.62);color:#fff;border:0;pointer-events:none`}><${Icon} name="image" size=${13} />${arrows ? `${i + 1} / ${ids.length}` : ids.length}</span>`}
     ${ids.length > 1 && !arrows && html`<div style="position:absolute;right:10px;bottom:10px;pointer-events:none"><${Dots} n=${ids.length} i=${i} /></div>`}
+    ${onExpand && html`<button class="expand-btn" style=${pos} aria-label="Afficher en plein écran" onClick=${(e) => { e.preventDefault(); e.stopPropagation(); onExpand(i); }}><${Icon} name="expand" size=${16} /></button>`}
   </div>`;
 }
 
 // ───────────── Galerie ─────────────
+const full = (b, k) => openViewer({ ids: b.photoIds, start: k, title: b.recipeName, sub: E.fmt.day(when(b)) });
+
 function Tile({ b, height }) {
   return html`<a href=${'#/realisation/' + b.id} class="gtile" aria-label=${`${b.recipeName}, ${E.fmt.day(when(b))}`}>
-    <${PhotoCarousel} ids=${b.photoIds} name=${b.recipeName} height=${height} radius=${16} />
+    <${PhotoCarousel} ids=${b.photoIds} name=${b.recipeName} height=${height} radius=${16} onExpand=${b.photoIds?.length ? (k) => full(b, k) : null} expandAt="tl" />
     <div class="gcap"><p class="small semi" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.recipeName}</p><p class="xs" style="opacity:.85">${E.fmt.day(when(b))}</p></div>
   </a>`;
 }
@@ -68,7 +76,7 @@ export function Fournil() {
     ${!all.length && html`<section class="card stack" style="text-align:center;padding:28px 18px"><h2>Pas encore de réalisation</h2>
       <p class="small muted">Vos pains apparaîtront ici à la fin de chaque production, avec leurs photos et vos commentaires.</p></section>`}
     ${hero && html`<a href=${'#/realisation/' + hero.id} class="gtile" style="border-radius:22px">
-      <${PhotoCarousel} ids=${hero.photoIds} name=${hero.recipeName} height=${230} kind="full" radius=${22} />
+      <${PhotoCarousel} ids=${hero.photoIds} name=${hero.recipeName} height=${230} kind="full" radius=${22} onExpand=${hero.photoIds?.length ? (k) => full(hero, k) : null} expandAt="tr" />
       <span class="pill" style="position:absolute;top:12px;left:12px;background:var(--accent);color:#fff;border:0">${filter === 'all' ? 'Dernière fournée' : 'La plus récente'}</span>
       <div class="gcap" style="padding:40px 16px 14px"><p class="serif bold" style="font-size:22px">${hero.recipeName}</p>
         <p class="small" style="opacity:.9">${[E.fmt.day(when(hero)), hero.schedule === 'j1' ? 'J+1' : hero.schedule === 'direct' ? 'Direct' : ''].filter(Boolean).join(' · ')}</p></div></a>`}
@@ -188,7 +196,7 @@ export function Realisation({ id }) {
         <button class="iconbtn" aria-label="Modifier mes commentaires et mesures" onClick=${() => openSheet(ReviewSheet, { bakeId: id })}><${Icon} name="pencil" size=${18} /></button>
         <button class="iconbtn" aria-label="Supprimer la réalisation" style="color:var(--danger)" onClick=${async () => { if (confirm('Supprimer cette réalisation et ses photos ?')) { await deleteBake(id); go('#/fournil'); } }}><${Icon} name="trash" size=${18} /></button>
       </div></div>
-    <div style="margin:0 -16px"><${PhotoCarousel} ids=${photos} name=${b.recipeName} height=${270} kind="full" arrows onIndex=${setCur} goTo=${goTo} /></div>
+    <div style="margin:0 -16px"><${PhotoCarousel} ids=${photos} name=${b.recipeName} height=${270} kind="full" arrows tapToExpand onIndex=${setCur} goTo=${goTo} onExpand=${photos.length ? (k) => openViewer({ ids: photos, start: k, title: b.recipeName, sub: E.fmt.day(when(b)) }) : null} /></div>
     ${photos.length > 1 && html`<div class="row" style="justify-content:center;margin-top:-4px"><${Dots} n=${photos.length} i=${cur} light=${false} /></div>`}
     <div class="hscroll">
       ${photos.map((pid, n) => html`<button type="button" aria-label=${'Photo ' + (n + 1)} onClick=${() => setGoTo(n)} style=${`border:0;padding:0;background:none;border-radius:10px;flex-shrink:0;${n === cur ? 'outline:2px solid var(--accent);outline-offset:1px' : 'opacity:.85'}`}>
@@ -242,4 +250,103 @@ export function FloursPage() {
         <p class="xs muted">${plural(used, 'fournée')}</p></a>`;
     })}
   </main>`;
+}
+
+// ───────────── Plein écran ─────────────
+let viewerHost = null;
+/** Ouvre la visionneuse : { ids, start, title, sub }. */
+export function openViewer(props) { viewerHost?.(props); }
+
+/** Une photo zoomable : pincer, double-toucher, déplacer quand elle est agrandie. */
+function ZoomPhoto({ id, active, onZoom }) {
+  const [z, setZ] = useState({ s: 1, x: 0, y: 0 });
+  const pts = useRef(new Map());
+  const g = useRef(null);
+  const lastTap = useRef(0);
+  useEffect(() => { if (!active) setZ({ s: 1, x: 0, y: 0 }); }, [active]);
+  useEffect(() => { onZoom?.(z.s > 1.01); }, [z.s > 1.01]);
+  const clamp = (v) => ({ ...v, s: Math.min(4, Math.max(1, v.s)), ...(v.s <= 1 ? { x: 0, y: 0 } : {}) });
+  const down = (e) => {
+    pts.current.set(e.pointerId, [e.clientX, e.clientY]);
+    const p = [...pts.current.values()];
+    if (p.length === 2) g.current = { d: Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), z };
+    else if (p.length === 1) {
+      const now = Date.now();
+      if (now - lastTap.current < 280) {
+        const r = e.currentTarget.getBoundingClientRect();
+        const cx = e.clientX - r.left - r.width / 2, cy = e.clientY - r.top - r.height / 2;
+        setZ(z.s > 1.01 ? { s: 1, x: 0, y: 0 } : { s: 2.5, x: -cx * 1.5, y: -cy * 1.5 });
+        lastTap.current = 0;
+      } else lastTap.current = now;
+      g.current = { start: [e.clientX, e.clientY], z };
+    }
+  };
+  const move = (e) => {
+    if (!pts.current.has(e.pointerId)) return;
+    pts.current.set(e.pointerId, [e.clientX, e.clientY]);
+    const p = [...pts.current.values()];
+    if (p.length === 2 && g.current?.d) {
+      const d = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]);
+      setZ(clamp({ ...g.current.z, s: g.current.z.s * (d / g.current.d) }));
+    } else if (p.length === 1 && g.current?.start && z.s > 1.01) {
+      setZ({ ...g.current.z, x: g.current.z.x + e.clientX - g.current.start[0], y: g.current.z.y + e.clientY - g.current.start[1] });
+    }
+  };
+  const up = (e) => { pts.current.delete(e.pointerId); if (pts.current.size < 2 && g.current?.d) g.current = null; if (!pts.current.size) setZ((v) => clamp(v)); };
+  return html`<div class="viewer-slide" style=${z.s > 1.01 ? 'touch-action:none' : 'touch-action:pan-x'}
+      onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}>
+    <div style=${`position:absolute;inset:0;transform:translate(${z.x}px,${z.y}px) scale(${z.s});transition:${pts.current.size ? 'none' : 'transform .2s'}`}>
+      <${PhotoImg} id=${id} kind="full" cls="viewer-img" />
+    </div>
+  </div>`;
+}
+
+/** Visionneuse plein écran : fond noir, photo entière, glisser pour changer, zoom, s'adapte à l'orientation. */
+export function PhotoViewer() {
+  const [v, setV] = useState(null);
+  const [i, setI] = useState(0);
+  const [zoomed, setZoomed] = useState(false);
+  const ref = useRef(null);
+  const iRef = useRef(0);
+  viewerHost = (p) => { setV(p); setI(p.start || 0); iRef.current = p.start || 0; setZoomed(false); };
+  const close = () => setV(null);
+  const goTo = (k) => { const el = ref.current; if (el && v) el.scrollTo({ left: Math.max(0, Math.min(v.ids.length - 1, k)) * el.clientWidth, behavior: 'smooth' }); };
+  useEffect(() => {
+    if (!v || !ref.current) return;
+    const el = ref.current;
+    el.scrollLeft = iRef.current * el.clientWidth;
+    document.body.style.overflow = 'hidden';
+    // garde la même photo à l'écran quand on pivote l'iPhone
+    const keep = () => requestAnimationFrame(() => { el.scrollLeft = iRef.current * el.clientWidth; });
+    const key = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') goTo(iRef.current + 1); if (e.key === 'ArrowLeft') goTo(iRef.current - 1); };
+    window.addEventListener('resize', keep);
+    window.addEventListener('orientationchange', keep);
+    document.addEventListener('keydown', key);
+    return () => { document.body.style.overflow = ''; window.removeEventListener('resize', keep); window.removeEventListener('orientationchange', keep); document.removeEventListener('keydown', key); };
+  }, [v]);
+  if (!v) return null;
+  const share = async () => {
+    try {
+      const ph = await (await import('../store.js')).getPhoto(v.ids[i]);
+      const file = ph && new File([ph.full], `${v.title}.jpg`, { type: 'image/jpeg' });
+      if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: v.title });
+      else toast('Partage de photo non disponible sur cet appareil');
+    } catch { /* partage annulé */ }
+  };
+  return html`<div class="viewer" role="dialog" aria-modal="true" aria-label=${`Photo ${i + 1} sur ${v.ids.length} en plein écran`}>
+    <div ref=${ref} class="viewer-track" style=${zoomed ? 'overflow-x:hidden' : ''}
+      onScroll=${(e) => { const k = Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth); if (k !== iRef.current) { iRef.current = k; setI(k); } }}>
+      ${v.ids.map((id, k) => html`<${ZoomPhoto} key=${id} id=${id} active=${k === i} onZoom=${k === i ? setZoomed : null} />`)}
+    </div>
+    <div class="viewer-top">
+      <button class="viewer-btn" aria-label="Fermer" onClick=${close}><${Icon} name="close" size=${22} /></button>
+      <span class="viewer-count">${v.ids.length > 1 ? `${i + 1} / ${v.ids.length}` : ''}</span>
+      <button class="viewer-btn" aria-label="Partager la photo" onClick=${share}><${Icon} name="share" size=${20} /></button>
+    </div>
+    ${v.ids.length > 1 && !zoomed && html`
+      ${i > 0 && html`<button class="viewer-btn viewer-nav" style="left:calc(env(safe-area-inset-left) + 12px)" aria-label="Photo précédente" onClick=${() => goTo(i - 1)}><${Icon} name="left" size=${20} /></button>`}
+      ${i < v.ids.length - 1 && html`<button class="viewer-btn viewer-nav" style="right:calc(env(safe-area-inset-right) + 12px)" aria-label="Photo suivante" onClick=${() => goTo(i + 1)}><${Icon} name="chev" size=${20} /></button>`}`}
+    <div class="viewer-bottom" style=${zoomed ? 'opacity:0' : ''}><p class="semi">${v.title}</p><p class="xs" style="opacity:.75">${v.sub}</p>
+      ${v.ids.length > 1 && html`<div class="row viewer-dots" style="gap:5px;justify-content:center;margin-top:8px">${v.ids.map((_, k) => html`<span style=${`width:${k === i ? 14 : 6}px;height:6px;border-radius:3px;background:${k === i ? '#fff' : 'rgba(255,255,255,.4)'}`}></span>`)}</div>`}</div>
+  </div>`;
 }

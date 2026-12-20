@@ -12,7 +12,7 @@ import { BakePage } from './views/bake.js';
 import { NewProduction } from './views/newprod.js';
 import { MethodView } from './views/method.js';
 import { FlourEdit, Settings } from './views/other.js';
-import { Fournil, Realisation, FloursPage } from './views/fournil.js';
+import { Fournil, Realisation, FloursPage, PhotoViewer } from './views/fournil.js';
 
 function parse(hash) {
   const [path, query] = (hash || '#/production').replace(/^#/, '').split('?');
@@ -106,6 +106,7 @@ function App() {
     <${Route} route=${route} />
     <${TabBar} route=${route.replace(/^#/, '')} />
     <${SheetHost} />
+    <${PhotoViewer} />
     <${Toaster} />
   </div>`;
 }

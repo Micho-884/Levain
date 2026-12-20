@@ -132,3 +132,16 @@ Dans l'éditeur de recette, chaque étape peut être marquée « varie avec la t
   - le bouton « Refaire cette recette ».
 - **Plus de notes en étoiles.** Les appréciations (Belle grigne…) et les commentaires sont conservés.
 - « Mes farines » s'ouvre depuis le bas de la galerie.
+
+## Nouveautés v1.7 · Photos en plein écran
+
+- Le plein écran s'ouvre de trois façons :
+  - le bouton ⛶ sur la photo en grand de la galerie ;
+  - le bouton ⛶ sur les vignettes qui ont des photos ;
+  - dans le détail d'un pain, un toucher sur la photo ou le bouton ⛶.
+- Dans le plein écran :
+  - fond noir et photo entière ;
+  - on glisse au doigt pour changer de photo, on pince ou on touche deux fois pour zoomer ;
+  - le bouton ✕ ferme la photo, et le bouton de partage l'envoie.
+- La photo s'adapte quand on tourne l'iPhone, et on reste sur la même photo. L'app n'est plus bloquée en portrait (`"orientation": "any"` dans `manifest.webmanifest`). Le verrouillage de la rotation de l'iPhone garde la priorité.
+- Correction : les apprêts au frigo restent bien marqués « au frigo » dans le détail d'une réalisation.
