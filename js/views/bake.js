@@ -44,7 +44,7 @@ export function ReporterSheet({ task, onClose }) {
         ? `La suite : +${durLabel(total)}. ${b.steps[proofI].title} passe à ${E.fmt.dur(E.stepMinutes(keep[proofI]))} · pain prêt ${E.fmt.dayTime(end0).toLowerCase()}`
         : `La suite : +${durLabel(total)} · pain prêt ${E.fmt.dayTime(keep[keep.length - 1].end).toLowerCase()} (pas assez de marge sur l’apprêt)`],
       ['all', 'Tout décaler', `Toutes les étapes : +${durLabel(total)} · pain prêt ${E.fmt.dayTime(all[all.length - 1].end).toLowerCase()}`],
-      ['only', task.kind === 'fold' ? 'Seulement ce rabat' : 'Seulement cette tâche', 'La suite reste à l’heure prévue'],
+      ['only', task.kind === 'fold' ? 'Seulement ce tour' : 'Seulement cette tâche', 'La suite reste à l’heure prévue'],
     ];
   }
   const apply = () => {
@@ -269,7 +269,7 @@ export function BakePage({ id }) {
     <p class="small muted">${b.status === 'planned' ? 'Programmée · début ' + E.fmt.dayTime(b.steps[0].start).toLowerCase() : 'Pain prêt ' + E.fmt.dayTime(b.steps[b.steps.length - 1].end).toLowerCase()} · cuisine ${E.fmt.temp(b.kitchenTemp)}</p>
     ${b.status === 'planned' && html`<button class="btn primary" onClick=${() => { beginBake(id); go('#/production'); }}>Démarrer maintenant</button>`}
     ${b.status !== 'done' && b.status !== 'cancelled' && html`<button class="btn" onClick=${() => openSheet(CalendarSheet, { bakeId: id })}><${Icon} name="cal" />${b.calendar ? (needsUpdate(b) ? 'Mettre à jour les rappels du Calendrier' : 'Rappels du Calendrier (à jour)') : 'Ajouter les rappels au Calendrier'}</button>`}
-    <div class="card"><${Timeline} steps=${b.steps} current=${b.status === 'active' ? b.current : null} kitchen=${b.kitchenTemp ?? S.state.settings.kitchenTemp} /></div>
+    <div class="card"><${Timeline} steps=${b.steps} current=${b.status === 'active' ? b.current : null} kitchen=${b.kitchenTemp ?? S.state.settings.kitchenTemp} foldOffsets=${b.foldOffsets || {}} foldsDone=${b.foldsDone || 0} /></div>
     ${b.log?.length > 0 && html`<div class="card"><h3 style="margin-bottom:8px">Journal</h3>${b.log.map((l) => html`<p class="small" style="margin:4px 0"><span class="muted">${E.fmt.time(l.at)}</span> · ${l.text}</p>`)}</div>`}
     ${b.status === 'active' && html`<button class="btn dark" onClick=${end}>Terminer la fournée</button>`}
     ${b.status !== 'done' && b.status !== 'cancelled' && html`<button class="btn" style="color:var(--danger)" onClick=${() => openSheet(CancelSheet, { bakeId: id })}>Annuler la production</button>`}

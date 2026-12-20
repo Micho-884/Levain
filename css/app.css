@@ -141,6 +141,9 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .tl .rail i { width: 10px; height: 10px; border-radius: 5px; margin-top: 4px; background: var(--accent); }
 .tl .rail b { flex: 1; width: 2px; background: var(--line); }
 .tl .it:last-child .rail b { opacity: 0; }
+.tl .it.sub { min-height: 30px; }
+.tl .it.sub .rail i { width: 6px; height: 6px; margin-top: 4px; }
+.tl .it.sub .tx { padding-bottom: 6px; }
 .tl .tx { flex: 1; min-width: 0; padding-bottom: 10px; }
 
 /* Bandeau et toasts */

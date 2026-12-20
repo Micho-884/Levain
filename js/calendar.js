@@ -7,7 +7,7 @@ import { MIN, foldTimes, fmt } from './engine.js';
 export const PREFIX = 'Levain · ';
 const SHIFT_MIN = 5; // écart (min) à partir duquel un rappel est considéré comme déplacé
 
-/** Rappels d'une fournée : étapes où l'on intervient, rabats, pain prêt. */
+/** Rappels d'une fournée : étapes où l'on intervient, tours, pain prêt. */
 export function bakeEvents(bake) {
   const out = [];
   bake.steps.forEach((s, i) => {
@@ -17,7 +17,7 @@ export function bakeEvents(bake) {
       const offs = i === bake.current ? bake.foldOffsets || {} : {};
       foldTimes(s, offs).forEach((t, k) => {
         if (i === bake.current && k < (bake.foldsDone || 0)) return;
-        out.push({ key: `s${i}f${k}`, title: `Rabat n°${k + 1}`, desc: 'Mains mouillées, 4 plis, puis couvrir', start: t, minutes: 5 });
+        out.push({ key: `s${i}f${k}`, title: `Pointage – Tour ${k + 1}`, desc: 'Mains mouillées, rabattre la pâte sur elle-même, puis couvrir', start: t, minutes: 5 });
       });
     }
   });
@@ -50,7 +50,7 @@ export function calendarDiff(bake, now = Date.now()) {
   };
 }
 
-// Un rappel disparu parce que l'étape ou le rabat est fait n'est pas « à supprimer ».
+// Un rappel disparu parce que l'étape ou le tour est fait n'est pas « à supprimer ».
 function isDoneKey(bake, key) {
   const m = /^s(\d+)(?:f(\d+))?$/.exec(key);
   if (!m) return false;

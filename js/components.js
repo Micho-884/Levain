@@ -166,22 +166,31 @@ export function RiseChart({ input, reference, measures = [], start, maxHours = 1
 }
 
 // ───────────── Planning ─────────────
-export function Timeline({ steps, current, compact, kitchen }) {
+export function Timeline({ steps, current, compact, kitchen, foldOffsets = {}, foldsDone = 0 }) {
   const wi = kitchen != null ? E.waterStepIndex(steps) : -1;
   return html`<div class="tl">
-    ${steps.map((s, i) => {
+    ${steps.flatMap((s, i) => {
       const done = !!s.completedAt;
       const color = done ? 'var(--green)' : i === current ? 'var(--accent)' : (['takeOut', 'feed', 'proof'].includes(s.role) ? 'var(--blue)' : 'var(--accent)');
       const sub = s.quiet ? 'Tombe la nuit · ' + E.fmt.dur(E.stepMinutes(s)) : [s.detail, i === wi && !done ? `eau à ${E.fmt.num(Math.round(E.waterTemp(kitchen)))} °C` : null, E.fmt.dur(E.stepMinutes(s)) + (s.adjusted ? ' (ajusté)' : '')].filter(Boolean).join(' · ');
-      return html`<div class="it" style=${compact ? 'min-height:38px' : ''}>
+      const main = html`<div class="it" style=${compact ? 'min-height:38px' : ''}>
         <div class="tm"><p class="small bold num" style=${s.quiet ? 'color:var(--danger)' : ''}>${E.fmt.time(s.start)}</p><p class="xs muted">${E.fmt.weekday(s.start)}</p></div>
         <div class="rail"><i style=${`background:${color}`}></i><b></b></div>
         <div class="tx">
-          <p class="small" style=${`font-weight:${i === current ? 700 : 600};${done ? 'text-decoration:line-through;color:var(--muted)' : ''}`}>${s.title}</p>
+          <p class="small" style=${`font-weight:${i === current ? 700 : 600};${done ? 'text-decoration:line-through;color:var(--muted)' : ''}`}>${s.folds > 0 ? `${s.title} – Début` : s.title}</p>
           <p class="xs" style=${`color:${s.quiet ? 'var(--danger)' : s.adjusted ? 'var(--green)' : 'var(--muted)'}`}>${sub}</p>
         </div>
         ${s.measurePH && html`<span class="pill blue" style="padding:2px 6px;align-self:flex-start">pH</span>`}
       </div>`;
+      if (!(s.folds > 0)) return [main];
+      // tours répartis pendant l'étape, puis la fin de l'étape
+      const subRow = (t, label, gone) => html`<div class="it sub">
+        <div class="tm"><p class="xs bold num" style=${gone ? 'color:var(--muted)' : ''}>${E.fmt.time(t)}</p></div>
+        <div class="rail"><i style=${`background:${gone ? 'var(--green)' : color}`}></i><b></b></div>
+        <div class="tx"><p class="xs" style=${`font-weight:600;${gone ? 'text-decoration:line-through;color:var(--muted)' : ''}`}>${label}</p></div></div>`;
+      const offs = i === current ? foldOffsets : {};
+      const tours = E.foldTimes(s, offs).map((t, k) => subRow(t, `${s.title} – Tour ${k + 1}`, done || (i === current && k < foldsDone)));
+      return [main, ...tours, subRow(s.end, `${s.title} – Fin`, done)];
     })}
   </div>`;
 }

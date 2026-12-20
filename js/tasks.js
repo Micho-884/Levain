@@ -2,7 +2,7 @@
 import * as E from './engine.js';
 import { activeBake, plannedBakes, activeStarters, lastFeeding, predictedPeak, foldTimesOf } from './state.js';
 
-const FOLD_HINT = 'Mains mouillées, 4 plis, puis couvrir';
+const FOLD_HINT = 'Mains mouillées, rabattre la pâte sur elle-même, puis couvrir';
 
 /** Toutes les tâches datées (passées non faites et à venir). */
 export function allTasks(st, now = Date.now()) {
@@ -13,7 +13,7 @@ export function allTasks(st, now = Date.now()) {
     const folds = foldTimesOf(b, s);
     for (let k = b.foldsDone; k < s.folds; k++) {
       out.push({ id: `fold:${b.id}:${b.current}:${k}`, kind: 'fold', bakeId: b.id, fold: k, at: folds[k],
-        title: `Rabat n°${k + 1}`, sub: `${b.recipeName} · ${FOLD_HINT.toLowerCase()}`, tag: 'Fournée' });
+        title: `Pointage – Tour ${k + 1}`, sub: `${b.recipeName} · ${FOLD_HINT.toLowerCase()}`, tag: 'Fournée' });
     }
     const next = b.steps[b.current + 1];
     out.push({ id: `step:${b.id}:${b.current}`, kind: 'step', bakeId: b.id, at: s.end,

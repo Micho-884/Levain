@@ -16,7 +16,7 @@ function bakeAt(start) {
 test('rappels : étapes actives, rabats, pain prêt', () => {
   const b = bakeAt(at(20, 8));
   const ev = C.bakeEvents(b);
-  assert.equal(ev.filter((e) => e.title.startsWith('Rabat')).length, 4);
+  assert.equal(ev.filter((e) => e.title.includes('Tour')).length, 4);
   assert.equal(ev[ev.length - 1].key, 'end');
   assert.ok(!ev.some((e) => e.title.startsWith('Apprêt'))); // étape passive sans rappel
   for (let k = 1; k < ev.length; k++) assert.ok(ev[k].start >= ev[k - 1].start);
@@ -47,11 +47,11 @@ test('mise à jour après un report : seuls les rappels déplacés', () => {
 
   // report de 30 min en gardant l'heure du pain
   b.steps = E.extendStep(b.steps, 4, 30, 'keep');
-  b.foldOffsets = { 1: 30, 2: 30, 3: 30 };
   const d = C.calendarDiff(b, now);
   const titles = d.toAdd.map((e) => e.title);
-  assert.deepEqual(titles, ['Rabat n°2', 'Rabat n°3', 'Rabat n°4', 'Façonnage']);
-  assert.equal(d.toDelete.length, 4);
+  // pointage allongé : les tours se répartissent sur la nouvelle durée
+  assert.deepEqual(titles, ['Pointage – Tour 1', 'Pointage – Tour 2', 'Pointage – Tour 3', 'Pointage – Tour 4', 'Façonnage']);
+  assert.equal(d.toDelete.length, 5);
   assert.ok(!titles.includes('Pain prêt'));          // l'heure du pain ne bouge pas
   assert.ok(!titles.includes('Préchauffer four + cocotte'));
 

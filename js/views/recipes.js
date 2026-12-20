@@ -151,6 +151,7 @@ export function RecipeEdit({ id, back }) {
   const setGrams = (i, v) => set('ingredients', E.percentsFromGrams(r.ingredients.map((x, j) => (j === i ? { ...x, grams: v } : x))));
   const setRole = (i, v) => set('ingredients', E.percentsFromGrams(r.ingredients.map((x, j) => (j === i ? { ...x, role: v } : x))));
   const setPct = (i, v) => set('ingredients', E.setPercent(r.ingredients, i, v));
+  const setProof = (mode, v) => set('proof', { ...r.proof, [mode]: { ...r.proof[mode], minutes: v, minMinutes: Math.round(v * (mode === 'j1' ? 0.67 : 0.75)), maxMinutes: Math.round(v * (mode === 'j1' ? 1.3 : 1.5)) } });
   const setBake = (k, f, v) => set('bakeSteps', r.bakeSteps.map((x, j) => (j === k ? { ...x, [f]: v } : x)));
   const setStep = (i, k, v) => set('steps', r.steps.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const move = (list, i, d) => { const a = [...list]; const [x] = a.splice(i, 1); a.splice(Math.max(0, Math.min(a.length, i + d)), 0, x); return a; };
@@ -238,9 +239,9 @@ export function RecipeEdit({ id, back }) {
       <${Segment} options=${[['direct', 'Direct'], ['j1', 'J+1']]} value=${r.schedule} onChange=${(v) => set('schedule', v)} />
       <div class="list">
         <div class="listrow"><div class="grow"><p class="small">Apprêt direct</p><p class="xs muted">À ${E.fmt.num(E.METHOD.referenceTemp)} °C, ajusté selon la cuisine</p></div>
-          <${Stepper} value=${r.proof.direct.minutes} step=${15} min=${30} max=${480} onChange=${(v) => set('proof', { ...r.proof, direct: { ...r.proof.direct, minutes: v, minMinutes: Math.round(v * 0.75), maxMinutes: Math.round(v * 1.5) } })} format=${E.fmt.dur} label="Apprêt direct" /></div>
+          <${Stepper} value=${r.proof.direct.minutes} step=${15} min=${30} max=${480} onChange=${(v) => setProof('direct', v)} format=${E.fmt.dur} label="Apprêt direct" /></div>
         <div class="listrow"><div class="grow"><p class="small">Apprêt au frigo (J+1)</p><p class="xs muted">À ${E.fmt.num(E.METHOD.fridgeTemp)} °C</p></div>
-          <${Stepper} value=${r.proof.j1.minutes} step=${30} min=${240} max=${1440} onChange=${(v) => set('proof', { ...r.proof, j1: { ...r.proof.j1, minutes: v, minMinutes: Math.round(v * 0.67), maxMinutes: Math.round(v * 1.3) } })} format=${E.fmt.dur} label="Apprêt au frigo" /></div>
+          <${Stepper} value=${r.proof.j1.minutes} step=${30} min=${240} max=${1440} onChange=${(v) => setProof('j1', v)} format=${E.fmt.dur} label="Apprêt au frigo" /></div>
       </div>
       <p class="xs muted">Le mode peut aussi être changé à chaque Nouvelle production.</p>
     </section>
@@ -248,13 +249,16 @@ export function RecipeEdit({ id, back }) {
     <section class="card list" style="padding:4px 14px">
       ${r.steps.map((s, i) => html`<div>
         <div class="listrow"><button class="grow" style="border:0;background:none;text-align:left;padding:0" aria-expanded=${open === i ? 'true' : 'false'} onClick=${() => setOpen(open === i ? null : i)}>
-            <p class="small semi">${i === E.proofIndex(r.steps) ? (r.schedule === 'j1' ? 'Apprêt au frigo' : 'Apprêt à température ambiante') : s.title || 'Sans titre'}</p><p class="xs muted">${i === E.proofIndex(r.steps) ? 'Durée selon la planification (ci-dessus)' : s.role === 'bake' && r.bakeSteps?.length ? E.fmt.dur(r.bakeSteps.reduce((a, b) => a + (+b.minutes || 0), 0)) + ' · selon la cuisson' : E.fmt.dur(s.minutes)}${E.isFlexible(s) && i !== E.proofIndex(r.steps) ? ' · flexible' : ''}${s.temperatureSensitive ? ' · selon la température' : ''}${s.cold && i !== E.proofIndex(r.steps) ? ' · au frigo' : ''}${s.folds ? ' · ' + s.folds + ' rabats' : ''}</p></button>
+            <p class="small semi">${i === E.proofIndex(r.steps) ? (r.schedule === 'j1' ? 'Apprêt au frigo' : 'Apprêt à température ambiante') : s.title || 'Sans titre'}</p><p class="xs muted">${i === E.proofIndex(r.steps) ? E.fmt.dur(r.proof[r.schedule].minutes) + (r.schedule === 'j1' ? ' · J+1, au frigo' : ' · Direct, selon la température') : s.role === 'bake' && r.bakeSteps?.length ? E.fmt.dur(r.bakeSteps.reduce((a, b) => a + (+b.minutes || 0), 0)) + ' · selon la cuisson' : E.fmt.dur(s.minutes)}${E.isFlexible(s) && i !== E.proofIndex(r.steps) ? ' · flexible' : ''}${s.temperatureSensitive ? ' · selon la température' : ''}${s.cold && i !== E.proofIndex(r.steps) ? ' · au frigo' : ''}${s.folds ? ' · ' + s.folds + ' tour' + (s.folds > 1 ? 's' : '') : ''}</p></button>
           <button class="iconbtn" style="width:34px;height:34px" aria-label="Monter" onClick=${() => set('steps', move(r.steps, i, -1))}>↑</button>
           <button class="iconbtn" style="width:34px;height:34px" aria-label="Descendre" onClick=${() => set('steps', move(r.steps, i, 1))}>↓</button></div>
         ${open === i && html`<div class="stack" style="padding:4px 0 12px">
           <input class="input" aria-label="Titre" value=${s.title} onInput=${(e) => setStep(i, 'title', e.target.value)} />
           <input class="input" aria-label="Détail" placeholder="Détail" value=${s.detail} onInput=${(e) => setStep(i, 'detail', e.target.value)} />
-          <select class="input" aria-label="Type d’étape" value=${s.role} onChange=${(e) => setStep(i, 'role', e.target.value)}>${Object.entries(E.ROLES).map(([v, l]) => html`<option value=${v}>${l}</option>`)}</select>
+          <select class="input" aria-label="Type d’étape" onChange=${(e) => setStep(i, 'role', e.target.value)}>${Object.entries(E.ROLES).map(([v, l]) => html`<option value=${v} selected=${s.role === v}>${l}</option>`)}</select>
+          ${i === E.proofIndex(r.steps) && html`<div class="between"><span class="small">Durée de l’apprêt ${r.schedule === 'j1' ? '(J+1, au frigo)' : '(Direct)'}</span>
+            <${Stepper} value=${r.proof[r.schedule].minutes} step=${r.schedule === 'j1' ? 30 : 15} min=${r.schedule === 'j1' ? 240 : 30} max=${r.schedule === 'j1' ? 1440 : 480} onChange=${(v) => setProof(r.schedule, v)} format=${E.fmt.dur} label="Durée de l’apprêt" /></div>
+            <p class="xs muted">L’autre mode garde sa propre durée (réglable dans Planification, au-dessus).</p>`}
 ${i !== E.proofIndex(r.steps) && !(s.role === 'bake' && r.bakeSteps?.length) && html`          <div class="between"><span class="small">Durée</span><${Stepper} value=${s.minutes} step=${5} min=${5} max=${2880} onChange=${(v) => setStep(i, 'minutes', v)} format=${E.fmt.dur} label="Durée" /></div>
           <div class="between"><span class="small">Varie avec la température de la cuisine</span><${Switch} on=${!!s.temperatureSensitive} onChange=${(v) => set('steps', r.steps.map((x, j) => (j === i ? { ...x, temperatureSensitive: v, cold: v ? false : x.cold } : x)))} label="Varie avec la température de la cuisine" /></div>
           <div class="between"><span class="small">Au frigo (varie avec la température du frigo)</span><${Switch} on=${!!s.cold} onChange=${(v) => set('steps', r.steps.map((x, j) => (j === i ? { ...x, cold: v, temperatureSensitive: v ? false : x.temperatureSensitive } : x)))} label="Au frigo" /></div>
@@ -264,8 +268,8 @@ ${i !== E.proofIndex(r.steps) && !(s.role === 'bake' && r.bakeSteps?.length) && 
 `}
           <div class="between"><span class="small">Demande ma présence</span><${Switch} on=${s.isActive !== false} onChange=${(v) => setStep(i, 'isActive', v)} label="Demande ma présence" /></div>
           <div class="between"><span class="small">Mesurer le pH</span><${Switch} on=${!!s.measurePH} onChange=${(v) => setStep(i, 'measurePH', v)} label="Mesurer le pH" /></div>
-          <div class="between"><span class="small">Rabats</span><${Stepper} value=${s.folds || 0} min=${0} max=${8} onChange=${(v) => setStep(i, 'folds', v)} label="Rabats" /></div>
-          ${s.folds > 0 && html`<div class="between"><span class="small">Intervalle</span><${Stepper} value=${s.foldInterval || 30} step=${5} min=${10} max=${120} onChange=${(v) => setStep(i, 'foldInterval', v)} format=${(v) => v + ' min'} label="Intervalle des rabats" /></div>`}
+          <div class="between"><span class="small">Tours</span><${Stepper} value=${s.folds || 0} min=${0} max=${8} onChange=${(v) => setStep(i, 'folds', v)} label="Tours" /></div>
+          ${s.folds > 0 && html`<p class="xs muted">Répartis de façon égale : un tour toutes les ${E.fmt.dur(E.round5(s.minutes / (s.folds + 1)))} (à ${E.fmt.num(E.METHOD.referenceTemp)} °C ; l’écart suit la durée réelle de l’étape).</p>`}
           <button class="btn sm" style="color:var(--danger)" onClick=${() => { set('steps', r.steps.filter((_, j) => j !== i)); setOpen(null); }}>Supprimer l’étape</button>
         </div>`}
       </div>`)}

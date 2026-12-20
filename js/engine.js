@@ -348,9 +348,17 @@ export function build(templates, durs, startMs) {
 
 export const stepMinutes = (s) => Math.round((s.end - s.start) / MIN);
 
+/**
+ * Heures des tours : répartis de façon égale pendant l'étape (n tours → n + 1 intervalles égaux),
+ * avec un écart arrondi à 5 min, plus les reports éventuels (offsets en minutes).
+ * Ex. pointage de 1 h 30 avec 2 tours : début + 30 min, début + 1 h, fin à + 1 h 30.
+ */
+export const foldGap = (step) => (step.folds ? stepMinutes(step) / (step.folds + 1) : 0);
 export function foldTimes(step, offsets = {}) {
   const out = [];
-  for (let k = 0; k < (step.folds || 0); k++) out.push(step.start + k * step.foldInterval * MIN + (offsets[k] || 0) * MIN);
+  const n = step.folds || 0;
+  const gap = Math.max(5, round5(stepMinutes(step) / (n + 1))); // même écart entre chaque tour
+  for (let k = 0; k < n; k++) out.push(step.start + (k + 1) * gap * MIN + (offsets[k] || 0) * MIN);
   return out;
 }
 

@@ -156,12 +156,18 @@ test('changements de durée et nouvelle recette', () => {
   assert.ok(proof.minMinutes <= 735 && proof.maxMinutes >= 735);
 });
 
-test('heures de rabat avec décalages', () => {
+test('heures des tours : réparties également, avec décalages', () => {
   const r = E.planForward(tpls(), at(20, 8), { kitchenTemp: 24 });
-  const f = E.foldTimes(r.steps[4], { 1: 15 });
+  const s = r.steps[4];
+  const f = E.foldTimes(s, { 1: 15 });
   assert.equal(f.length, 4);
-  assert.equal(f[1] - f[0], 45 * E.MIN);
-  assert.equal(f[2] - f[0], 60 * E.MIN);
+  // 4 h, 4 tours → 48 min arrondies à 50 : +50, +100, +150, +200
+  assert.equal(f[0] - s.start, 50 * E.MIN);
+  assert.equal(f[1] - s.start, (100 + 15) * E.MIN); // tour 2 reporté de 15 min
+  assert.equal(f[3] - s.start, 200 * E.MIN);
+  // exemple : pointage de 1 h 30 avec 2 tours → 18:30, 19:00, fin 19:30
+  const p = { start: at(20, 18), end: at(20, 19, 30), minutes: 90, folds: 2 };
+  assert.deepEqual(E.foldTimes(p).map((t) => new Date(t).toTimeString().slice(0, 5)), ['18:30', '19:00']);
 });
 
 test('plage de nuit à cheval sur minuit', () => {

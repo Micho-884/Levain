@@ -59,8 +59,13 @@ const DEFAULT_BAKE = {
   'Fougasse aux olives': [{ temp: 240, minutes: 22, note: '' }],
 };
 
+// Ancien texte « 4 rabats · … » : le nombre de tours vient maintenant du réglage de l'étape.
+const cleanFoldText = (t) => { if (t.detail) t.detail = t.detail.replace(/\b\d+\s+rabats?\b\s*[·,]?\s*/i, '').replace(/\brabats?\b/gi, 'tour').replace(/^\s*[·,]\s*/, '').trim(); };
+
 /** Complète une recette (anciennes versions, recette créée depuis une fournée…) : cuisson, températures, planification. */
 export function completeRecipe(r) {
+  // le nombre de tours n'est plus écrit dans le détail : il vient du réglage « Tours » de l'étape
+  r.steps.forEach(cleanFoldText);
   r.steps.forEach((t) => { if (t.cold === undefined) t.cold = isFridgeStep(t); });
   if (!r.bakeSteps) r.bakeSteps = DEFAULT_BAKE[r.name] || [{ temp: 230, minutes: r.steps.find((t) => t.role === 'bake')?.minutes || 40, note: '' }];
   if (r.baseTemp === undefined) r.baseTemp = null;   // null = valeur de Réglages › Méthode
@@ -73,6 +78,7 @@ export function completeRecipe(r) {
 function normalize(s) {
   const st = s || {};
   (st.recipes || []).forEach(completeRecipe);
+  (st.bakes || []).forEach((b) => (b.steps || []).forEach(cleanFoldText));
   const settings = { ...DEFAULT_SETTINGS, ...(st.settings || {}) };
   settings.method = E.normalizeMethod(settings.method);
   E.applyMethod(settings.method);
@@ -253,7 +259,7 @@ export function changeDuration(id, minutes, keepReady, reason) {
   });
 }
 
-/** Reporter une tâche (rabat, étape suivante, démarrage, tâche de levain). */
+/** Reporter une tâche (tour, étape suivante, démarrage, tâche de levain). */
 export function snoozeTask(task, minutes, mode, now = Date.now()) {
   update((x) => {
     if (task.kind === 'fold' || task.kind === 'step') {
@@ -270,7 +276,7 @@ export function snoozeTask(task, minutes, mode, now = Date.now()) {
           for (let j = k; j < b.steps[b.current].folds; j++) b.foldOffsets[j] = (b.foldOffsets[j] || 0) + shift;
           b.steps = E.extendStep(b.steps, b.current, shift, mode);
         }
-        b.log.push({ at: now, step: b.current, kind: 'fold', minutes: shift, text: `Rabat n°${k + 1} reporté de ${shift} min` });
+        b.log.push({ at: now, step: b.current, kind: 'fold', minutes: shift, text: `Tour n°${k + 1} reporté de ${shift} min` });
       } else {
         const late = Math.max(0, Math.round((now - b.steps[b.current].end) / E.MIN));
         b.steps = E.extendStep(b.steps, b.current, late + minutes, mode);

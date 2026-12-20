@@ -138,7 +138,7 @@ function BakeCard({ b, now }) {
       </div>
     </div>
     <${Progress} count=${b.steps.length} current=${b.current} dark />
-    ${s.folds > 0 && html`<div><p class="small muted" style="margin-bottom:8px">Rabats · ${b.foldsDone} sur ${s.folds} faits</p>
+    ${s.folds > 0 && html`<div><p class="small muted" style="margin-bottom:8px">Tours · ${b.foldsDone} sur ${s.folds} faits</p>
       <div class="row" style="gap:8px">${folds.map((t, k) => {
         const done = k < b.foldsDone, cur = k === b.foldsDone;
         return html`<div style=${`flex:1;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;${done ? 'background:#2F6B3A;color:#fff' : cur ? 'background:#F6E3D3;color:#7A3410;border:2px solid #E07B3C' : 'background:#3A2F25;color:#CFC2B2'}`}>${done ? '✓ ' : ''}${E.fmt.time(t)}</div>`;

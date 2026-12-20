@@ -121,7 +121,7 @@ function storyRows(b) {
         const m = l.minutes ?? +(/ : ([+-]?\d+) min/.exec(l.text)?.[1] || 0);
         flags.push({ t: `${m > 0 ? '+' : ''}${m} min`, warn: true });
       } else if (l.kind === 'snooze' || l.kind === 'fold' || (!l.kind && /reporté/.test(l.text))) {
-        flags.push({ t: l.kind === 'fold' ? `Rabat reporté` : `Reporté de ${l.minutes ?? /(\d+) min/.exec(l.text)?.[1]} min`, warn: true });
+        flags.push({ t: l.kind === 'fold' ? `Tour reporté` : `Reporté de ${l.minutes ?? /(\d+) min/.exec(l.text)?.[1]} min`, warn: true });
       }
     });
     let ph = null;

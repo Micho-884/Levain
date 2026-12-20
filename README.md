@@ -151,3 +151,9 @@ Dans l'éditeur de recette, chaque étape peut être marquée « varie avec la t
 - Correction : le bouton + de l’onglet Recettes affichait un écran blanc.
 - Correction : la fiche d’une recette créée en fin de production pouvait ne pas s’afficher.
 - Si un écran rencontre un problème, un message s’affiche au lieu d’un écran blanc, avec un bouton pour revenir.
+
+## v1.8
+
+- Les « rabats » s’appellent désormais **tours**. Leurs heures sont réparties de façon égale pendant l’étape : par exemple, 2 tours sur 1 h 30 tombent toutes les 30 min. Chaque tour s’affiche dans le planning (Début, Tour 1, Tour 2…, Fin).
+- Le nombre de tours réglé dans une étape est bien celui qui s’affiche ; il n’est plus écrit en dur dans le texte de l’étape.
+- La durée de l’apprêt se règle aussi directement dans l’étape d’apprêt de l’éditeur (mode Direct ou J+1).
