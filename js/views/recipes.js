@@ -1,7 +1,7 @@
 // Onglet Recettes : liste, fiche (planning), rétro-planning, formule, édition.
 import { html, useState } from '../ui.js';
 import * as E from '../engine.js';
-import { S, useApp, update, byId, planContext, createBake, activeBake, selectedStarter } from '../state.js';
+import { S, useApp, update, byId, planContext, createBake, activeBake, selectedStarter , completeRecipe } from '../state.js';
 import { Icon, Back, Chips, Stepper, Switch, Segment, Sheet, Timeline, Loaf, palette, go, toast } from '../components.js';
 import { openSheet } from '../sheets.js';
 import { seedRecipes } from '../seed.js';
@@ -139,6 +139,8 @@ export function RecipeEdit({ id, back }) {
     x.bakeSteps = x.bakeSteps || [{ temp: 250, minutes: 20, note: 'Couvert' }, { temp: 230, minutes: 25, note: 'Découvert' }];
     if (x.baseTemp === undefined) x.baseTemp = null;
     if (x.doughTemp === undefined) x.doughTemp = null;
+    if (!x.proof) x.proof = E.proofSettings(x);
+    if (!x.schedule) x.schedule = E.defaultSchedule(x);
     const pr = E.roundPercents(x.ingredients);
     x.ingredients = E.scale(pr, x.pieces * x.pieceWeight).map((g) => ({ ...g, grams: Math.round(g.grams) }));
     return x;
@@ -168,7 +170,7 @@ export function RecipeEdit({ id, back }) {
   const save = () => {
     if (!src) {
       const rid = E.uid('rec');
-      update((x) => { x.recipes.push({ ...cleaned(), id: rid, createdAt: Date.now(), builtIn: false }); });
+      update((x) => { x.recipes.push(completeRecipe({ ...cleaned(), id: rid, createdAt: Date.now(), builtIn: false })); });
       return done(rid, 'Recette créée');
     }
     openSheet(SaveRecipeSheet, { base: src, data: cleaned(), onDone: done });
@@ -312,7 +314,7 @@ export function SaveRecipeSheet({ base, data, onDone, onClose }) {
       onDone(base.id, `« ${data.name} » mise à jour`);
     } else {
       const rid = E.uid('rec');
-      update((x) => { x.recipes.push({ ...data, id: rid, name: name.trim(), createdAt: Date.now(), builtIn: false }); });
+      update((x) => { x.recipes.push(completeRecipe({ ...data, id: rid, name: name.trim(), createdAt: Date.now(), builtIn: false })); });
       onDone(rid, `Nouvelle recette « ${name.trim()} » créée`);
     }
   };

@@ -1,5 +1,5 @@
 // Point d'entrée : routes, onglets, rappels à l'ouverture, écran allumé, mode hors ligne.
-import { html, render, useState, useEffect } from './ui.js';
+import { html, render, Component, useState, useEffect } from './ui.js';
 import { init, useApp, S, activeBake, flush } from './state.js';
 import { dueTasks } from './tasks.js';
 import { TabBar, Toaster } from './components.js';
@@ -90,6 +90,22 @@ function useWakeLock() {
   }, [want]);
 }
 
+/** Si un écran plante, on affiche un message au lieu d'un écran blanc ; les autres onglets restent utilisables. */
+class ScreenGuard extends Component {
+  constructor() { super(); this.state = { error: null }; }
+  componentDidCatch(error) { console.error(error); this.setState({ error }); }
+  componentDidUpdate(prev) { if (prev.route !== this.props.route && this.state.error) this.setState({ error: null }); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return html`<main class="screen"><section class="card stack" style="margin-top:40px;text-align:center;padding:28px 18px">
+      <h2>Cet écran n’a pas pu s’afficher</h2>
+      <p class="small muted">Vos données ne sont pas touchées. Revenez à l’écran précédent ou à Production.</p>
+      <p class="xs muted" style="font-family:monospace">${String(this.state.error?.message || this.state.error).slice(0, 160)}</p>
+      <div class="row" style="justify-content:center"><button class="btn" onClick=${() => history.back()}>Retour</button><a class="btn primary" href="#/production">Production</a></div>
+    </section></main>`;
+  }
+}
+
 function App() {
   const [route, setRoute] = useState(location.hash || '#/production');
   useApp();
@@ -103,7 +119,7 @@ function App() {
     return () => window.removeEventListener('hashchange', h);
   }, []);
   return html`<div class="app">
-    <${Route} route=${route} />
+    <${ScreenGuard} route=${route}><${Route} route=${route} /></${ScreenGuard}>
     <${TabBar} route=${route.replace(/^#/, '')} />
     <${SheetHost} />
     <${PhotoViewer} />

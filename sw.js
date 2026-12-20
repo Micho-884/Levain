@@ -1,6 +1,6 @@
 // Service worker : met toute l'app en cache pour qu'elle fonctionne sans réseau.
 // À chaque nouvelle version, changez VERSION : l'app se met à jour à l'ouverture suivante.
-const VERSION = 'levain-v1.7.0';
+const VERSION = 'levain-v1.7.1';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/engine.js', './js/seed.js', './js/state.js', './js/store.js', './js/tasks.js',

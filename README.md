@@ -145,3 +145,9 @@ Dans l'éditeur de recette, chaque étape peut être marquée « varie avec la t
   - le bouton ✕ ferme la photo, et le bouton de partage l'envoie.
 - La photo s'adapte quand on tourne l'iPhone, et on reste sur la même photo. L'app n'est plus bloquée en portrait (`"orientation": "any"` dans `manifest.webmanifest`). Le verrouillage de la rotation de l'iPhone garde la priorité.
 - Correction : les apprêts au frigo restent bien marqués « au frigo » dans le détail d'une réalisation.
+
+## v1.7.1
+
+- Correction : le bouton + de l’onglet Recettes affichait un écran blanc.
+- Correction : la fiche d’une recette créée en fin de production pouvait ne pas s’afficher.
+- Si un écran rencontre un problème, un message s’affiche au lieu d’un écran blanc, avec un bouton pour revenir.

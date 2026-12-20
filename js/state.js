@@ -59,16 +59,20 @@ const DEFAULT_BAKE = {
   'Fougasse aux olives': [{ temp: 240, minutes: 22, note: '' }],
 };
 
+/** Complète une recette (anciennes versions, recette créée depuis une fournée…) : cuisson, températures, planification. */
+export function completeRecipe(r) {
+  r.steps.forEach((t) => { if (t.cold === undefined) t.cold = isFridgeStep(t); });
+  if (!r.bakeSteps) r.bakeSteps = DEFAULT_BAKE[r.name] || [{ temp: 230, minutes: r.steps.find((t) => t.role === 'bake')?.minutes || 40, note: '' }];
+  if (r.baseTemp === undefined) r.baseTemp = null;   // null = valeur de Réglages › Méthode
+  if (r.doughTemp === undefined) r.doughTemp = null;
+  if (!r.proof) r.proof = E.proofSettings(r);
+  if (!r.schedule) r.schedule = E.defaultSchedule(r);
+  return r;
+}
+
 function normalize(s) {
   const st = s || {};
-  (st.recipes || []).forEach((r) => {
-    r.steps.forEach((t) => { if (t.cold === undefined) t.cold = isFridgeStep(t); });
-    if (!r.bakeSteps) r.bakeSteps = DEFAULT_BAKE[r.name] || [{ temp: 230, minutes: r.steps.find((t) => t.role === 'bake')?.minutes || 40, note: '' }];
-    if (r.baseTemp === undefined) r.baseTemp = null;   // null = valeur de Réglages › Méthode
-    if (r.doughTemp === undefined) r.doughTemp = null;
-    if (!r.proof) r.proof = E.proofSettings(r);
-    if (!r.schedule) r.schedule = E.defaultSchedule(r);
-  });
+  (st.recipes || []).forEach(completeRecipe);
   const settings = { ...DEFAULT_SETTINGS, ...(st.settings || {}) };
   settings.method = E.normalizeMethod(settings.method);
   E.applyMethod(settings.method);
@@ -298,7 +302,7 @@ export function saveChanges(bakeId, mode, name, keep) {
       const n = E.recipeFromBake(r, b, keep);
       n.name = name || r.name + ' (variante)';
       n.notes = (r.notes ? r.notes + '\n' : '') + `Créée le ${E.fmt.day(Date.now())} à partir d'une fournée.`;
-      x.recipes.push(n);
+      x.recipes.push(completeRecipe(n));
     } else if (mode === 'update') {
       const n = E.recipeFromBake(r, b, b.steps.map((_, i) => i));
       r.steps = n.steps;
