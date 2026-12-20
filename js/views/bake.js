@@ -207,7 +207,11 @@ export function PhotoButtons({ bakeId, onAdded }) {
       const ids = [];
       let saved = 0;
       for (const f of files) { const p = await addPhoto(f, bakeId); ids.push(p.id); saved += p.originalBytes - p.bytes; }
-      update((x) => { const b = byId(x.bakes, bakeId); b.photoIds = [...(b.photoIds || []), ...ids]; });
+      update((x) => {
+        const b = byId(x.bakes, bakeId);
+        b.photoIds = [...(b.photoIds || []), ...ids];
+        if (b.status === 'active') { b.photoSteps = { ...(b.photoSteps || {}) }; ids.forEach((id) => { b.photoSteps[id] = b.current; }); }
+      });
       toast(`${ids.length} photo${ids.length > 1 ? 's' : ''} ajoutée${ids.length > 1 ? 's' : ''}${saved > 0 ? ` · ${Math.round(saved / 1e6 * 10) / 10} Mo économisés` : ''}`);
       onAdded?.(ids);
     } catch (err) { toast('Photo illisible'); }
@@ -229,7 +233,7 @@ export function ReviewSheet({ bakeId, onClose }) {
   return html`<${Sheet} full onClose=${onClose} label="Ma réalisation">
     <div class="between"><span class="pill green">Fournée terminée</span><button class="btn sm primary" onClick=${() => { onClose(); go('#/realisation/' + bakeId); }}>Enregistrer</button></div>
     <h1 style="font-size:28px">${b.recipeName}</h1>
-    <div class="stack"><p class="small semi muted">Note</p><${Stars} value=${b.rating} onChange=${(v) => set('rating', v)} size=${30} />
+    <div class="stack"><p class="small semi muted">Appréciations</p>
       <div class="chips wrap">${TAGS.map((t) => html`<button type="button" class=${'chip round' + (b.tags.includes(t) ? ' soft-on' : '')} aria-pressed=${b.tags.includes(t) ? 'true' : 'false'}
         onClick=${() => set('tags', b.tags.includes(t) ? b.tags.filter((x) => x !== t) : [...b.tags, t])}>${t}</button>`)}</div></div>
     <div class="stack"><p class="small semi muted">Photos (optimisées automatiquement)</p>

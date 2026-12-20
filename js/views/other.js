@@ -1,4 +1,4 @@
-// Onglets Mon fournil (galerie, journal, farines, réalisation) et Réglages.
+// Réglages et fiche farine (Mon fournil est dans fournil.js).
 import { html, useState, useEffect } from '../ui.js';
 import * as E from '../engine.js';
 import { S, useApp, update, byId, activeBake, plannedBakes, doneBakes, activeStarters, replaceState, deleteBake, flush } from '../state.js';
@@ -11,69 +11,6 @@ import { allPhotos, putPhoto, estimate } from '../store.js';
 import { blobToDataURL, dataURLToBlob, PHOTO, wakeLockSupported } from '../services.js';
 
 // ───────────── Mon fournil ─────────────
-export function Fournil({ tab = 'galerie' }) {
-  const st = useApp();
-  const bakes = doneBakes(st);
-  const rated = bakes.filter((b) => b.rating > 0);
-  const avg = rated.length ? rated.reduce((a, b) => a + b.rating, 0) / rated.length : null;
-  return html`<main class="screen">
-    <div class="between"><h1>Mon fournil</h1>
-      ${tab === 'farines' && html`<a class="iconbtn fill" href="#/fournil/farine/nouvelle" aria-label="Ajouter une farine"><${Icon} name="plus" /></a>`}</div>
-    <div class="grid3">
-      <div class="tile"><p class="serif bold" style="font-size:24px">${bakes.length}</p><p class="lab">fournées</p></div>
-      <div class="tile"><p class="serif bold" style="font-size:24px">${avg ? E.fmt.num(avg) + ' ★' : '—'}</p><p class="lab">note moyenne</p></div>
-      <div class="tile"><p class="serif bold" style="font-size:24px">${new Set(bakes.map((b) => b.recipeName)).size}</p><p class="lab">recettes testées</p></div>
-    </div>
-    <${Segment} options=${[['galerie', 'Galerie'], ['journal', 'Journal'], ['farines', 'Farines']]} value=${tab} onChange=${(v) => go('#/fournil' + (v === 'galerie' ? '' : '/' + v))} />
-    ${tab === 'galerie' && html`
-      ${!bakes.length && html`<p class="small muted">Vos pains apparaîtront ici à la fin de chaque fournée, avec photos et notes.</p>`}
-      <div class="grid2">${bakes.map((b) => html`<${BakeTile} b=${b} />`)}</div>`}
-    ${tab === 'journal' && bakes.map((b) => html`<a class="card stack" href=${'#/realisation/' + b.id} style="gap:4px;text-decoration:none;color:inherit">
-      <div class="between"><span class="semi">${b.recipeName}</span>${b.rating > 0 && html`<span class="small bold">★ ${b.rating}</span>`}</div>
-      <p class="xs muted">${E.fmt.long(b.finishedAt || b.createdAt)}</p>
-      ${b.notes && html`<p class="small">${b.notes}</p>`}
-      ${b.nextTime && html`<p class="small" style="color:var(--accent-text)">Prochaine fois : ${b.nextTime}</p>`}
-      ${b.log?.length > 0 && html`<p class="xs muted">${b.log.length} ajustement${b.log.length > 1 ? 's' : ''} pendant la fournée</p>`}</a>`)}
-    ${tab === 'farines' && html`<${Flours} st=${st} bakes=${bakes} />`}
-  </main>`;
-}
-
-function BakeTile({ b }) {
-  const p = palette(b.recipeName);
-  const first = b.photoIds?.[0];
-  return html`<a class="card" href=${'#/realisation/' + b.id} style="padding:0;overflow:hidden;text-decoration:none;color:inherit;border-radius:18px">
-    <div style="position:relative">
-      ${first ? html`<${PhotoImg} id=${first} cls="thumb" />` : html`<div style=${`height:118px;display:grid;place-items:center;background:${p.bg}`}><${Loaf} name=${b.recipeName} w=${120} h=${80} /></div>`}
-      ${b.rating > 0 && html`<span class="pill" style="position:absolute;top:8px;right:8px;background:var(--card)">★ ${b.rating}</span>`}
-      ${b.photoIds?.length > 0 && html`<span class="pill" style="position:absolute;bottom:8px;left:8px;background:rgba(42,33,24,.78);color:#fff">${b.photoIds.length} photo${b.photoIds.length > 1 ? 's' : ''}</span>`}
-    </div>
-    <div style="padding:10px 12px 12px"><p class="small semi" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.recipeName}</p><p class="xs muted">${E.fmt.day(b.finishedAt || b.createdAt)}</p></div>
-  </a>`;
-}
-
-function Flours({ st, bakes }) {
-  const groups = {};
-  bakes.filter((b) => b.rating > 0).forEach((b) => {
-    const label = (b.flourId && byId(st.flours, b.flourId)?.name) || b.flourLabel;
-    if (!label) return;
-    (groups[label] = groups[label] || []).push(b.rating);
-  });
-  const best = Object.entries(groups).filter(([, v]) => v.length >= 2).map(([k, v]) => [k, v.reduce((a, c) => a + c, 0) / v.length, v.length]).sort((a, c) => c[1] - a[1])[0];
-  return html`
-    ${best && html`<section class="card dark"><p class="over">Ce qui marche le mieux</p><p class="serif bold" style="font-size:19px;margin-top:4px">${best[0]}</p>
-      <p class="small" style="color:var(--cream-text)">${E.fmt.num(best[1])} ★ en moyenne sur ${best[2]} fournées</p></section>`}
-    ${!st.flours.length && html`<p class="small muted">Ajoutez vos farines (moulin, lot, date d’ouverture) pour relier vos résultats à vos matières premières.</p>`}
-    ${st.flours.map((f) => {
-      const used = bakes.filter((b) => b.flourId === f.id);
-      const r = used.filter((b) => b.rating > 0);
-      return html`<a class="card row" href=${'#/fournil/farine/' + f.id} style="text-decoration:none;color:inherit;gap:12px">
-        <span class="bold small" style="width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:#EBD9BF;color:#6B3A12;flex-shrink:0">${E.flourLabel(f.kind)}</span>
-        <div class="grow"><p class="semi">${f.name}</p><p class="xs muted">${[f.mill, f.lot && 'lot ' + f.lot].filter(Boolean).join(' · ')}</p>
-          ${f.openedAt && html`<p class="xs muted">Ouverte le ${E.fmt.day(f.openedAt).toLowerCase()}${f.remaining ? ' · reste ≈ ' + E.fmt.grams(f.remaining) : ''}</p>`}</div>
-        <div style="text-align:right">${r.length > 0 && html`<p class="semi">★ ${E.fmt.num(r.reduce((a, b) => a + b.rating, 0) / r.length)}</p>`}<p class="xs muted">${used.length} fournée${used.length > 1 ? 's' : ''}</p></div></a>`;
-    })}`;
-}
-
 export function FlourEdit({ id }) {
   const st = useApp();
   const f = id ? byId(st.flours, id) : null;
@@ -93,54 +30,6 @@ export function FlourEdit({ id }) {
     <label class="field"><span>Notes</span><textarea class="input" placeholder="Force, goût, absorption…" value=${v.notes} onInput=${(e) => set('notes', e.target.value)}></textarea></label>
     <button class="btn primary" disabled=${!v.name.trim()} onClick=${save}>Enregistrer</button>
     ${f && html`<button class="btn" style="color:var(--danger)" onClick=${() => { if (confirm('Supprimer cette farine ?')) { update((x) => { x.flours = x.flours.filter((y) => y.id !== id); }); go('#/fournil/farines'); } }}>Supprimer</button>`}
-  </main>`;
-}
-
-// ───────────── Réalisation ─────────────
-export function Realisation({ id }) {
-  const st = useApp();
-  const b = byId(st.bakes, id);
-  const [idx, setIdx] = useState(0);
-  if (!b) return html`<main class="screen"><${Back} to="#/fournil" label="Mon fournil" /><p>Réalisation introuvable.</p></main>`;
-  const r = byId(st.recipes, b.recipeId);
-  const flour = b.flourId && byId(st.flours, b.flourId);
-  const dur = (role) => { const m = b.steps.filter((s) => s.role === role).reduce((a, s) => a + E.stepMinutes(s), 0); return m ? E.fmt.dur(m) : '—'; };
-  const p = palette(b.recipeName);
-  const photos = b.photoIds || [];
-  const share = async () => {
-    const lines = [`${b.recipeName} — ${E.fmt.long(b.finishedAt || b.createdAt)}`, b.rating ? '★'.repeat(b.rating) : '',
-      `Hydratation ${E.fmt.pct(b.hydration)} · levain ${E.fmt.pct(b.levainPct)} · pâte ${E.fmt.grams(b.totalDough)}`,
-      [b.phStarter != null && 'pH levain ' + E.fmt.ph(b.phStarter), b.phEndBulk != null && 'pH fin de pointage ' + E.fmt.ph(b.phEndBulk), b.phBread != null && 'pH pain ' + E.fmt.ph(b.phBread)].filter(Boolean).join(' · '),
-      r ? '\nFormule :\n' + r.ingredients.map((i) => `• ${i.name} ${E.fmt.pct(i.percent, 1)}`).join('\n') : '', b.notes, b.nextTime && 'La prochaine fois : ' + b.nextTime].filter(Boolean).join('\n');
-    try {
-      let files = [];
-      if (photos[0]) { const ph = await (await import('../store.js')).getPhoto(photos[0]); if (ph) files = [new File([ph.full], 'pain.jpg', { type: 'image/jpeg' })]; }
-      if (navigator.share) await navigator.share(files.length && navigator.canShare?.({ files }) ? { title: b.recipeName, text: lines, files } : { title: b.recipeName, text: lines });
-      else { await navigator.clipboard.writeText(lines); toast('Texte copié'); }
-    } catch { /* partage annulé */ }
-  };
-  return html`<main class="screen" style="padding-top:0">
-    <div style="margin:0 -16px;position:relative">
-      ${photos.length ? html`<${PhotoImg} id=${photos[idx % photos.length]} kind="full" cls="photo-hero" />`
-        : html`<div style=${`height:270px;display:grid;place-items:center;background:${p.bg}`}><${Loaf} name=${b.recipeName} w=${250} h=${166} /></div>`}
-      <a class="iconbtn" href="#/fournil" aria-label="Retour à Mon fournil" style="position:absolute;top:calc(var(--safe-top) + 12px);left:16px;border:0"><${Icon} name="left" /></a>
-      <button class="iconbtn" aria-label="Partager" onClick=${share} style="position:absolute;top:calc(var(--safe-top) + 12px);right:16px;border:0"><${Icon} name="share" /></button>
-      ${photos.length > 1 && html`<button class="pill" style="position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(42,33,24,.78);color:#fff;border:0" onClick=${() => setIdx(idx + 1)}>${(idx % photos.length) + 1} / ${photos.length} · suivante ›</button>`}
-    </div>
-    <div><h1 style="font-size:26px">${b.recipeName}</h1><p class="small muted">${E.fmt.long(b.finishedAt || b.createdAt)}</p></div>
-    <div class="row wrap"><${Stars} value=${b.rating} size=${18} />${b.tags.slice(0, 3).map((t) => html`<span class="pill green">${t}</span>`)}</div>
-    <div class="grid3">
-      ${[['Hydratation', E.fmt.pct(b.hydration)], ['Levain', E.fmt.pct(b.levainPct)], ['Pointage', dur('bulk') + ' · ' + b.kitchenTemp + ' °C'], ['Apprêt', dur('proof')], ['Cuisson', dur('bake')],
-        ['Farine', flour?.name || b.flourLabel || '—'], ['pH levain', b.phStarter != null ? E.fmt.ph(b.phStarter) : '—'], ['pH fin pointage', b.phEndBulk != null ? E.fmt.ph(b.phEndBulk) : '—'], ['pH du pain', b.phBread != null ? E.fmt.ph(b.phBread) : '—']]
-        .map(([l, v]) => html`<div class="tile"><p class="lab">${l}</p><p class="val">${v}</p></div>`)}
-    </div>
-    ${(b.notes || b.nextTime) && html`<section class="card stack"><h3>Mes notes</h3>${b.notes && html`<p class="small" style="line-height:1.45">${b.notes}</p>`}
-      ${b.nextTime && html`<p class="small" style="color:var(--accent-text);line-height:1.45"><b>La prochaine fois :</b> ${b.nextTime}</p>`}</section>`}
-    ${b.log?.length > 0 && html`<section class="card"><h3>Journal de la fournée</h3>${b.log.map((l) => html`<p class="small" style="margin-top:6px"><span class="muted">${E.fmt.time(l.at)}</span> · ${l.text}</p>`)}</section>`}
-    <${PhotoButtons} bakeId=${id} />
-    <div class="row">${r && html`<a class="btn primary grow" href=${'#/recettes/' + r.id}>Refaire cette recette</a>`}
-      <button class="btn" onClick=${() => openSheet(ReviewSheet, { bakeId: id })} aria-label="Modifier la réalisation"><${Icon} name="pencil" /></button>
-      <button class="btn" style="color:var(--danger)" aria-label="Supprimer la réalisation" onClick=${async () => { if (confirm('Supprimer cette réalisation et ses photos ?')) { await deleteBake(id); go('#/fournil'); } }}><${Icon} name="trash" /></button></div>
   </main>`;
 }
 

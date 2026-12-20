@@ -151,3 +151,13 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .photo-hero { width: 100%; height: 300px; object-fit: cover; display: block; }
 .empty { text-align: center; padding: 24px 16px; }
 .hscroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+
+/* Mon fournil : photos qui défilent, galerie, récit */
+.carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; overflow-y: hidden; }
+.carousel::-webkit-scrollbar { display: none; }
+.carousel-img { flex: 0 0 100%; width: 100%; object-fit: cover; scroll-snap-align: start; display: block; }
+.carousel-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 18px; border: 0; background: rgba(255, 253, 249, .88); color: var(--ink); display: grid; place-items: center; }
+.gtile { position: relative; display: block; border-radius: 16px; overflow: hidden; text-decoration: none; color: #fff; }
+.gcap { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 10px 8px; background: linear-gradient(transparent, rgba(30, 20, 12, .74)); color: #fff; pointer-events: none; }
+.story-row { border-bottom: 1px solid var(--line-soft, #EFE6DA); }
+.story-head { width: 100%; display: grid; grid-template-columns: 44px 12px 1fr 18px; gap: 10px; align-items: start; padding: 9px 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; min-height: 44px; }

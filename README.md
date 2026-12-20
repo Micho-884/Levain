@@ -120,3 +120,15 @@ Dans l'éditeur de recette, chaque étape peut être marquée « varie avec la t
   - bouton « Modifier la recette ou le planning ».
 - Mon fournil : une réalisation d'exemple par recette est ajoutée une seule fois. Elle est marquée « (exemple) » dans ses notes et peut être supprimée.
 - Ingrédients : le menu Type est plus grand, et le total en % de la pâte a été retiré.
+
+## Nouveautés v1.6 · Mon fournil
+
+- **Galerie** : la dernière fournée s'affiche en grand, puis une mosaïque de photos. On peut filtrer par recette ou garder seulement les pains « Avec photos ». Chaque pain peut avoir plusieurs photos : on les fait défiler au doigt, et un compteur indique leur nombre. Le bouton appareil photo ajoute des photos à une fournée.
+- **Détail d'une réalisation** :
+  - les photos défilent (flèches, points, vignettes) ;
+  - six chiffres clés : hydratation, levain, cuisson, four, durée totale, apprêt ;
+  - mes notes (commentaires) ;
+  - le **récit de la fournée** : une ligne par étape, à déplier une à une ou avec « Tout afficher ». Il montre les reports, les durées modifiées, les pH et les photos prises pendant l'étape ;
+  - le bouton « Refaire cette recette ».
+- **Plus de notes en étoiles.** Les appréciations (Belle grigne…) et les commentaires sont conservés.
+- « Mes farines » s'ouvre depuis le bas de la galerie.

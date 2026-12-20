@@ -171,7 +171,8 @@ export function createBake(recipe, plan, kitchenTemp, now = Date.now()) {
     id: E.uid('bake'), recipeId: recipe.id, recipeName: recipe.name, status: 'planned', createdAt: now,
     steps: plan.steps.map((x) => ({ ...x })), current: 0, foldsDone: 0, foldOffsets: {},
     kitchenTemp, doughTemp: null, phStarter: null, phEndBulk: null, phBread: null,
-    rating: 0, tags: [], notes: '', nextTime: '', log: [], photoIds: [],
+    tags: [], notes: '', nextTime: '', log: [], photoIds: [], photoSteps: {}, schedule: recipe.schedule || null,
+    bakePhases: (recipe.bakeSteps || []).map((p) => ({ ...p })), pieces: recipe.pieces, pieceWeight: recipe.pieceWeight,
     totalDough: recipe.pieces * recipe.pieceWeight,
     hydration: E.rolePercent(recipe.ingredients, 'water'), levainPct: E.rolePercent(recipe.ingredients, 'levain'),
     flourLabel: recipe.ingredients.filter((i) => i.role === 'flour').map((i) => i.name).join(' + '),
@@ -218,7 +219,7 @@ export function completeStep(id, now = Date.now()) {
     const late = Math.round((now - b.steps[i].end) / E.MIN);
     if (Math.abs(late) >= 2) {
       b.steps = E.extendStep(b.steps, i, late, 'keep');
-      b.log.push({ at: now, text: `${b.steps[i].title} terminé ${late > 0 ? 'avec ' + late + ' min de retard' : 'avec ' + -late + ' min d’avance'}` });
+      b.log.push({ at: now, step: i, kind: 'done', minutes: late, text: `${b.steps[i].title} terminé ${late > 0 ? 'avec ' + late + ' min de retard' : 'avec ' + -late + ' min d’avance'}` });
     }
     b.steps[i].completedAt = now;
     if (i + 1 >= b.steps.length) { finishIn(b, now); finished = true; return; }
@@ -244,7 +245,7 @@ export function changeDuration(id, minutes, keepReady, reason) {
     const b = byId(x.bakes, id);
     if (!b || !minutes) return;
     b.steps = E.extendStep(b.steps, b.current, minutes, keepReady ? 'keep' : 'all');
-    b.log.push({ at: Date.now(), text: `${b.steps[b.current].title} : ${minutes > 0 ? '+' : ''}${minutes} min${reason ? ' (' + reason + ')' : ''}` });
+    b.log.push({ at: Date.now(), step: b.current, kind: 'duration', minutes, reason: reason || '', text: `${b.steps[b.current].title} : ${minutes > 0 ? '+' : ''}${minutes} min${reason ? ' (' + reason + ')' : ''}` });
   });
 }
 
@@ -265,11 +266,11 @@ export function snoozeTask(task, minutes, mode, now = Date.now()) {
           for (let j = k; j < b.steps[b.current].folds; j++) b.foldOffsets[j] = (b.foldOffsets[j] || 0) + shift;
           b.steps = E.extendStep(b.steps, b.current, shift, mode);
         }
-        b.log.push({ at: now, text: `Rabat n°${k + 1} reporté de ${shift} min` });
+        b.log.push({ at: now, step: b.current, kind: 'fold', minutes: shift, text: `Rabat n°${k + 1} reporté de ${shift} min` });
       } else {
         const late = Math.max(0, Math.round((now - b.steps[b.current].end) / E.MIN));
         b.steps = E.extendStep(b.steps, b.current, late + minutes, mode);
-        b.log.push({ at: now, text: `${task.title} reporté de ${late + minutes} min` });
+        b.log.push({ at: now, step: Math.min(b.current + 1, b.steps.length - 1), kind: 'snooze', minutes: late + minutes, text: `${task.title} reporté de ${late + minutes} min` });
       }
     } else if (task.kind === 'start') {
       const b = byId(x.bakes, task.bakeId);
@@ -338,14 +339,15 @@ export function addSampleBakes(st, now = Date.now()) {
     const ready = new Date(now - (4 + k * 6) * E.DAY); ready.setHours(11, 15 - k * 5, 0, 0);
     const ctx = { kitchenTemp: 22 - (k % 3) * 0.5, feedHours: null };
     const plan = E.planBackward(E.recipeSteps(r), ready.getTime(), ctx);
-    const [notes, nextTime, tags, rating] = SAMPLE_NOTES[k % SAMPLE_NOTES.length];
+    const [notes, nextTime, tags] = SAMPLE_NOTES[k % SAMPLE_NOTES.length];
     st.bakes.push({
       id: E.uid('bake'), recipeId: r.id, recipeName: r.name, status: 'done', createdAt: plan.start - E.HOUR,
       steps: plan.steps.map((x) => ({ ...x, completedAt: x.end })), current: plan.steps.length - 1,
       foldsDone: 0, foldOffsets: {}, schedule: r.schedule,
       kitchenTemp: ctx.kitchenTemp, doughTemp: 24 + ((k % 3) - 1) * 0.5,
       phStarter: 4 - (k % 3) * 0.1, phEndBulk: 5 - (k % 2) * 0.1, phBread: 4.3 + (k % 3) * 0.1,
-      rating, tags, notes: notes + ' (exemple)', nextTime, log: [], photoIds: [],
+      tags, notes: notes + ' (exemple)', nextTime, log: [], photoIds: [], photoSteps: {},
+      bakePhases: (r.bakeSteps || []).map((p) => ({ ...p })), pieces: r.pieces, pieceWeight: r.pieceWeight,
       totalDough: r.pieces * r.pieceWeight,
       hydration: E.rolePercent(r.ingredients, 'water'), levainPct: E.rolePercent(r.ingredients, 'levain'),
       flourLabel: r.ingredients.filter((i) => i.role === 'flour').map((i) => i.name).join(' + '),

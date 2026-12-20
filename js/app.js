@@ -11,7 +11,8 @@ import { RecipesList, RecipeDetail, FormulaView, RecipeEdit } from './views/reci
 import { BakePage } from './views/bake.js';
 import { NewProduction } from './views/newprod.js';
 import { MethodView } from './views/method.js';
-import { Fournil, FlourEdit, Realisation, Settings } from './views/other.js';
+import { FlourEdit, Settings } from './views/other.js';
+import { Fournil, Realisation, FloursPage } from './views/fournil.js';
 
 function parse(hash) {
   const [path, query] = (hash || '#/production').replace(/^#/, '').split('?');
@@ -42,7 +43,8 @@ function Route({ route }) {
     case 'fournee': return html`<${BakePage} id=${b} />`;
     case 'fournil':
       if (b === 'farine') return html`<${FlourEdit} id=${c === 'nouvelle' ? null : c} />`;
-      return html`<${Fournil} tab=${b || 'galerie'} />`;
+      if (b === 'farines') return html`<${FloursPage} />`;
+      return html`<${Fournil} />`;
     case 'realisation': return html`<${Realisation} id=${b} />`;
     case 'reglages': return b === 'methode' ? html`<${MethodView} />` : html`<${Settings} />`;
     default:
